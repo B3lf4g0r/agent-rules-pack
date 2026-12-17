@@ -1,0 +1,18 @@
+#!/bin/sh
+# Global pre-merge-commit hook (core.hooksPath ~/.claude/git-hooks).
+# In a Claude Code shell (CLAUDECODE set) a merge commit on a protected branch is refused: pull
+# requests are merged by a human, and the agent brings a protected branch up to date only with
+# git pull --ff-only (a fast-forward makes no merge commit; pre-push stops it from leaving the machine).
+# Then runs the repo's own .git/hooks/pre-merge-commit, which core.hooksPath would otherwise skip.
+if [ -n "${CLAUDECODE:-}" ]; then
+    # shellcheck source=lib-git-guard.sh
+    . "$(dirname "$0")/lib-git-guard.sh"
+    branch="$(git branch --show-current)"
+    if [ -n "$branch" ] && gg_protected "$branch"; then
+        printf '%s\n' "pre-merge-commit (~/.claude/git-hooks): merge into '$branch' refused: a protected branch changes only through a pull request (memory note pr-only-to-main). To bring '$branch' up to date: git pull --ff-only." >&2
+        exit 1
+    fi
+fi
+own="$(git rev-parse --git-common-dir)/hooks/pre-merge-commit"
+[ -x "$own" ] && exec "$own" "$@"
+exit 0

@@ -1,0 +1,35 @@
+#!/bin/sh
+# Global pre-push hook (git config --global core.hooksPath ~/.claude/git-hooks).
+#
+# 1. PR only: a push from a Claude Code shell (CLAUDECODE set) to a protected branch (main, master,
+#    production, the branch <remote>/HEAD names) is refused, whatever it carries. Work branches and
+#    tags pass. Pushes without CLAUDECODE (the user's own terminal) are not checked.
+# 2. core.hooksPath makes git skip each repo's own .git/hooks/pre-push. This file runs that hook
+#    again only when it carries the marker "git-guard:run-own-hook", so old hooks (such as a
+#    stale husky install) stay asleep. stdin (the refs being pushed) and the arguments pass unchanged.
+remote="${1:-origin}"
+refs="$(cat)"
+
+if [ -n "${CLAUDECODE:-}" ] && [ -n "$refs" ]; then
+    # shellcheck source=lib-git-guard.sh
+    . "$(dirname "$0")/lib-git-guard.sh"
+    bad=""
+    while read -r _lref _loid rref _roid; do
+        [ -n "$rref" ] || continue
+        case "$rref" in refs/heads/*) ;; *) continue ;; esac
+        gg_protected "${rref#refs/heads/}" "$remote" && bad="$bad '${rref#refs/heads/}'"
+    done <<EOF
+$refs
+EOF
+    if [ -n "$bad" ]; then
+        printf '%s\n' "pre-push (~/.claude/git-hooks): push to$bad refused: a protected branch changes only through a pull request (memory note pr-only-to-main). Push the work branch and open a pull request instead." >&2
+        exit 1
+    fi
+fi
+
+own="$(git rev-parse --git-common-dir)/hooks/pre-push"
+if [ -x "$own" ] && grep -q 'git-guard:run-own-hook' "$own" 2>/dev/null; then
+    if [ -n "$refs" ]; then printf '%s\n' "$refs" | "$own" "$@"; else "$own" "$@" </dev/null; fi
+    exit $?
+fi
+exit 0

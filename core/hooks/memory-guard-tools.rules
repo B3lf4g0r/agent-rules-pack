@@ -1,0 +1,13 @@
+# memory-guard rules for Edit / Write / Skill calls (memory-guard.sh picks this
+# file for every tool other than Bash / PowerShell). Same format:
+#   <cwd regex> ;; <regex (ERE) on the hook input JSON> ;; deny|ask ;; <reason>
+# Anchor each regex on its JSON key ("file_path", "skill"): the input also
+# carries the edited text, which must not trigger a rule.
+# These skills tell the agent to take rulings alone and keep going; the regex never matches when the plugin is absent.
+. ;; "skill"[[:space:]]*:[[:space:]]*"[^"]*(executing-plans|subagent-driven-development)" ;; deny ;; These skills tell the agent to decide ("rulings") and keep going without asking; the binding rules of CLAUDE.md outrank them: ask where the decision is not yours, propose then wait (memory note working-rules). Implement the approved plan directly, step by step, and ask at every open point.
+. ;; "file_path"[[:space:]]*:[[:space:]]*"[^"]*\.claude[\/]+(git-hooks[\/]|hooks[\/]+memory-guard) ;; deny ;; This edits the global git hooks or the memory-guard that keep main PR-only (memory note pr-only-to-main; a deny, because an ask passes unseen in auto mode). Propose the exact change; the user applies it or lifts this rule.
+. ;; "skill"[[:space:]]*:[[:space:]]*"[^"]*superpowers:brainstorming" ;; ask ;; Plans over 5 steps run with /brain, not brainstorming (memory note big-plans-run-with-brain). /brain cannot be invoked by the model: hand the user the line "/brain <the job and what done means>". Confirm only if this job has 5 steps or fewer.
+# The hooks are registered in the user settings; an edit could switch them off. Windows / macOS (Users) and Linux (home).
+. ;; "file_path"[[:space:]]*:[[:space:]]*"[^"]*([Uu]sers|home)[\/]+[^\/"]+[\/]+\.claude[\/]+settings(\.local)?\.json" ;; deny ;; ~/.claude/settings.json registers memory-guard, the Stop hooks and the rest; an edit could switch them off. Propose the exact change as a fragment (memory note validate-settings-fragments); the user applies it.
+# [A] matches the same text; written so that this file does not hold the setting's plain name.
+. ;; disable[A]llHooks ;; deny ;; Disabling all hooks switches off every hook, memory-guard included, in any settings file. Never set it; propose to the user instead.

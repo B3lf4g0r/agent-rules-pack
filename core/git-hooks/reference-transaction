@@ -1,0 +1,35 @@
+#!/bin/sh
+# Global reference-transaction hook (core.hooksPath ~/.claude/git-hooks).
+# Pace limit: in a Claude Code shell (CLAUDECODE set), creating a new local branch is refused while
+# GUARD_MAX_OPEN_BRANCHES (default 3, 0 = off) branches on origin wait for a merge (lib-git-guard.sh).
+# Exiting non-zero in the "prepared" phase makes git abort the ref update, so git switch -c,
+# checkout -b, branch <name> and worktree add -b all stop here.
+# Never breaks git: any other phase, ref or internal error exits 0. Then runs the repo's own
+# .git/hooks/reference-transaction, which core.hooksPath would otherwise skip.
+updates="$(cat)"
+if [ -n "${CLAUDECODE:-}" ] && [ "${1:-}" = prepared ] && [ -n "$updates" ]; then
+    GG_DIR="$(dirname "$0")"
+    if [ -f "$GG_DIR/lib-git-guard.sh" ]; then
+        # shellcheck source=lib-git-guard.sh
+        . "$GG_DIR/lib-git-guard.sh"
+        create=""
+        while read -r old new ref; do
+            case "$ref" in refs/heads/*) ;; *) continue ;; esac
+            gg_zero "$old" || continue
+            gg_zero "$new" && continue
+            gg_protected "${ref#refs/heads/}" && continue
+            create="${ref#refs/heads/}"
+        done <<EOF
+$updates
+EOF
+        if [ -n "$create" ]; then
+            gg_pace_check || { printf '%s\n' "New branch '$create' not created." >&2; exit 1; }
+        fi
+    fi
+fi
+own="$(git rev-parse --git-common-dir 2>/dev/null)/hooks/reference-transaction"
+if [ -x "$own" ]; then
+    printf '%s\n' "$updates" | "$own" "$@"
+    exit $?
+fi
+exit 0
