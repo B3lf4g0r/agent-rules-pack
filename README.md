@@ -160,6 +160,21 @@ projects for speed (`mirror-projects.example.txt` → `~/.claude/ops/mirror-proj
 rules (test containers with their own network). Settings: `WSL_DISTRO` (default `Debian`), `WSL_MIRROR_ROOT`
 (default `$HOME/mirror` inside WSL).
 
+### Optional: tool-call timings (`optional/perf/`)
+
+`tool-times.js` reads the session transcripts in `~/.claude/projects` and prints, per tool, the number of calls,
+total, median, p95 and longest time, then the 10 slowest calls. No hook, nothing installed; run it from the pack
+folder:
+
+```
+node optional/perf/tool-times.js             # last 7 days
+node optional/perf/tool-times.js --days 30
+node optional/perf/tool-times.js --file <one transcript.jsonl>
+```
+
+A time runs from the tool call to its result, so it includes the auto-mode check and any wait for your permission,
+not only the run itself. It reads Claude Code's transcript format, which can change between versions.
+
 ## Tests
 
 ```
@@ -172,6 +187,7 @@ node tests/lang-gate-subagent.js
 node tests/decision-lookup.js
 node tests/redact.js
 node tests/fit-audit.js      # fit-audit scripts and extract-history.js on small fixtures
+node optional/perf/tool-times.js --self-test
 ```
 
 They test the files in this folder, in throwaway folders; they never touch your `~/.claude` or git config.
