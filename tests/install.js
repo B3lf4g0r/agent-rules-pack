@@ -1,0 +1,103 @@
+#!/usr/bin/env node
+'use strict';
+// Checks install.js in a throwaway folder with a throwaway global git config; never touches ~/.claude or your git.
+const assert = require('assert');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const { spawnSync } = require('child_process');
+
+const PACK = path.join(__dirname, '..');
+const work = fs.mkdtempSync(path.join(os.tmpdir(), 'pack-install-'));
+const target = path.join(work, '.claude');
+const gitcfg = path.join(work, 'gitconfig');
+fs.writeFileSync(gitcfg, '');
+const env = { ...process.env, GIT_CONFIG_GLOBAL: gitcfg };
+const fwd = (p) => p.replace(/\\/g, '/');
+let ok = 0;
+
+function install(answers, ...extra) {
+  const r = spawnSync(process.execPath, [path.join(PACK, 'install.js'), '--target', target, ...extra],
+    { input: answers, encoding: 'utf8', env });
+  assert.strictEqual(r.status, 0, `install exit ${r.status}\n${r.stdout}\n${r.stderr}`);
+  return r.stdout;
+}
+function check(name, cond, out) {
+  assert.ok(cond, `${name}\n--- output ---\n${out}`);
+  console.log(`OK   ${name}`);
+  ok++;
+}
+const settingsFile = path.join(target, 'settings.json');
+const commands = () => Object.values(JSON.parse(fs.readFileSync(settingsFile, 'utf8')).hooks)
+  .flatMap((groups) => groups.flatMap((g) => g.hooks.map((h) => h.command)));
+const wantedCount = Object.values(JSON.parse(fs.readFileSync(path.join(PACK, 'settings-hooks.json'), 'utf8')).hooks)
+  .flatMap((groups) => groups.flatMap((g) => g.hooks)).length;
+const hasPhp = !spawnSync('php', ['-v']).error;
+
+try {
+  // 1. dry run changes nothing
+  let out = install('', '--dry-run');
+  check('dry run writes nothing', !fs.existsSync(target) && /would add: hooks\/memory-guard\.sh/.test(out), out);
+
+  // 2. fresh install, yes to core.hooksPath
+  out = install('y\n');
+  check('core files copied', fs.existsSync(path.join(target, 'hooks', 'memory-guard.rules'))
+    && fs.existsSync(path.join(target, 'skills', 'brain', 'SKILL.md'))
+    && fs.existsSync(path.join(target, 'CLAUDE.md')), out);
+  check('no WSL files without --with-wsl', !fs.existsSync(path.join(target, 'ops', 'wsl-run.sh')), out);
+  const cmds = commands();
+  check(`settings.json has every hook${hasPhp ? '' : ' except the php ones'}`,
+    cmds.length === wantedCount - (hasPhp ? 0 : 2), out);
+  check('hook paths point into the target', cmds.every((c) => c.includes(fwd(target))), out);
+  const hp = spawnSync('git', ['config', '--global', '--get', 'core.hooksPath'], { encoding: 'utf8', env }).stdout.trim();
+  check('core.hooksPath set in the throwaway git config', hp === fwd(path.join(target, 'git-hooks')), out);
+
+  // 3. second run: nothing to do, no question asked
+  out = install('');
+  check('second run: nothing replaced, settings unchanged',
+    /0 added, \d+ unchanged, 0 replaced/.test(out) && /every hook is already there/.test(out) && !/\[y\/N\]/.test(out), out);
+
+  // 4. a file of your own that differs is kept when you say no; your own hook stays in settings.json
+  fs.writeFileSync(path.join(target, 'CLAUDE.md'), '# my own rules\n');
+  const s = JSON.parse(fs.readFileSync(settingsFile, 'utf8'));
+  s.hooks.Stop[0].hooks = s.hooks.Stop[0].hooks.filter((h) => !/stop-check/.test(h.command));
+  s.hooks.Stop[0].hooks.push({ type: 'command', command: 'echo mine' });
+  s.model = 'keep-me';
+  fs.writeFileSync(settingsFile, JSON.stringify(s, null, 2));
+  out = install('n\n');
+  check('own CLAUDE.md kept, pack copy beside it',
+    fs.readFileSync(path.join(target, 'CLAUDE.md'), 'utf8') === '# my own rules\n'
+    && fs.existsSync(path.join(target, 'CLAUDE.pack.md')), out);
+  const after = commands();
+  check('missing hook added back, own hook and own key kept, backup made',
+    after.some((c) => /stop-check/.test(c)) && after.includes('echo mine')
+    && JSON.parse(fs.readFileSync(settingsFile, 'utf8')).model === 'keep-me'
+    && fs.readdirSync(target).some((f) => f.startsWith('settings.json.bak-')), out);
+
+  // 5. yes replaces and keeps a backup
+  out = install('y\n');
+  check('yes replaces CLAUDE.md and keeps a backup',
+    fs.readFileSync(path.join(target, 'CLAUDE.md'), 'utf8') !== '# my own rules\n'
+    && fs.readdirSync(target).some((f) => f.startsWith('CLAUDE.md.bak-')), out);
+
+  // 6. invalid settings.json is left alone
+  fs.writeFileSync(settingsFile, '{ "hooks": {}, }');
+  out = install('');
+  check('invalid settings.json untouched', fs.readFileSync(settingsFile, 'utf8') === '{ "hooks": {}, }'
+    && /not valid JSON/.test(out), out);
+
+  // 7. --with-wsl
+  out = install('', '--with-wsl');
+  check('--with-wsl adds the WSL scripts, note and rules',
+    fs.existsSync(path.join(target, 'ops', 'wsl-run.sh'))
+    && fs.existsSync(path.join(target, 'memory-templates', 'isolated-test-containers.md'))
+    && /isolated-test-containers\.md\|/.test(fs.readFileSync(path.join(target, 'memory-templates', 'index-lines.txt'), 'utf8'))
+    && fs.existsSync(path.join(target, 'WSL-RULES.md')), out);
+
+  console.log(`Result: ${ok} OK, 0 FAIL`);
+  fs.rmSync(work, { recursive: true, force: true });
+} catch (e) {
+  console.log(`FAIL ${e.message}`);
+  console.log(`Result: ${ok} OK, 1 FAIL (kept: ${work})`);
+  process.exit(1);
+}

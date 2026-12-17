@@ -1,0 +1,5 @@
+# Projects whose WSL runs go through an ext4 copy (wsl-mirror.sh), one Git Bash path per line.
+# Copy this file to mirror-projects.txt next to wsl-run.sh and list your own projects.
+# The code stays on the Windows disk; <mirror root>/<this path> is a disposable copy.
+/c/Work/example-project
+/c/Projects/another-project

@@ -1,0 +1,62 @@
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          { "type": "command", "command": "bash \"<CLAUDE_DIR>/hooks/seed-project-memory.sh\"", "shell": "bash", "timeout": 10 }
+        ]
+      },
+      {
+        "matcher": "startup|clear|resume|compact",
+        "hooks": [
+          { "type": "command", "command": "node \"<CLAUDE_DIR>/hooks/post-compact.js\"", "timeout": 10 }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          { "type": "command", "command": "node \"<CLAUDE_DIR>/hooks/resume-check.js\"", "timeout": 10 },
+          { "type": "command", "command": "php \"<CLAUDE_DIR>/hooks/decision-lookup.php\" prompt", "timeout": 10 }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "*",
+        "hooks": [
+          { "type": "command", "command": "node \"<CLAUDE_DIR>/hooks/lang-gate.js\"", "timeout": 10 }
+        ]
+      },
+      {
+        "matcher": "Bash|PowerShell",
+        "hooks": [
+          { "type": "command", "command": "bash \"<CLAUDE_DIR>/hooks/ask-risky.sh\"", "shell": "bash", "timeout": 10 },
+          { "type": "command", "command": "bash \"<CLAUDE_DIR>/hooks/memory-guard.sh\"", "shell": "bash", "timeout": 30, "onFailure": "block" }
+        ]
+      },
+      {
+        "matcher": "Edit|Write|Skill",
+        "hooks": [
+          { "type": "command", "command": "bash \"<CLAUDE_DIR>/hooks/memory-guard.sh\"", "shell": "bash", "timeout": 30, "onFailure": "block" }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "Edit|Write",
+        "hooks": [
+          { "type": "command", "command": "node \"<CLAUDE_DIR>/hooks/post-edit.js\"", "timeout": 90 }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          { "type": "command", "command": "node \"<CLAUDE_DIR>/hooks/stop-check.js\"", "timeout": 10 },
+          { "type": "command", "command": "php \"<CLAUDE_DIR>/hooks/decision-lookup.php\" stop", "timeout": 10 }
+        ]
+      }
+    ]
+  }
+}

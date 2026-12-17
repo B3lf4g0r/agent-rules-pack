@@ -1,0 +1,87 @@
+#!/bin/sh
+# Global pre-commit hook (git config --global core.hooksPath ~/.claude/git-hooks).
+# In a Claude Code shell (CLAUDECODE set) a commit on a protected branch is refused: every change
+# goes on its own branch and reaches the main branch through a pull request. This covers the commit
+# that concludes a conflicted merge too, which pre-merge-commit does not see.
+# ALLOW_MAIN_COMMIT=1 is the user's own override.
+# Every commit (the user's too) then passes a secret scan, gitleaks or built-in (below).
+# Then runs the repository's own .git/hooks/pre-commit, which core.hooksPath would otherwise skip.
+if [ -n "${CLAUDECODE:-}" ] && [ "${ALLOW_MAIN_COMMIT:-}" != 1 ]; then
+    branch="$(git branch --show-current)"
+    default="$(git symbolic-ref --quiet --short refs/remotes/origin/HEAD 2>/dev/null)"
+    default="${default#origin/}"
+    case "$branch" in
+        '') ;;  # detached HEAD (rebase, bisect): not a commit on a branch
+        main|master|production|"$default")
+            echo "pre-commit (~/.claude/git-hooks): commit on '$branch' blocked. Every change goes on its own branch and reaches '$branch' through a pull request (memory note pr-only-to-main): git switch -c <name>, commit there, push the branch, open the pull request." >&2
+            exit 1 ;;
+    esac
+fi
+
+# Secret scan (every commit): gitleaks scans the staged changes with its default rules, or the
+# repo's own .gitleaks.toml; --redact keeps the value out of the message.
+# Without gitleaks, the built-in patterns below run instead (private keys, cloud / API tokens,
+# Laravel APP_KEY), naming file, line and kind. Either way no .env file may be committed
+# (.env.example / .testing / .dist / .sample may). A false positive: put "gitleaks:allow" on that line.
+# Fails closed: gitleaks failing, a staged diff that cannot be read, or a pattern grep rejects,
+# stops the commit.
+scan_fail() { echo "pre-commit (~/.claude/git-hooks): $1 Commit stopped." >&2; exit 1; }
+found=""
+gl="$(command -v gitleaks 2>/dev/null)"
+if [ -z "$gl" ]; then
+    # Not on PATH: a shell started before the install, a non-login PATH, or a winget install on Windows.
+    lad=""; [ -n "${LOCALAPPDATA:-}" ] && lad="$(cygpath -u "$LOCALAPPDATA" 2>/dev/null)"
+    for f in "$HOME/.local/bin/gitleaks" "${lad:-/nonexistent}"/Microsoft/WinGet/Packages/Gitleaks.Gitleaks_*/gitleaks.exe; do
+        [ -x "$f" ] && { gl="$f"; break; }
+    done
+fi
+if [ -n "$gl" ]; then
+    # Leaks exit 3, so 1 stays gitleaks' own error.
+    out="$("$gl" git --pre-commit --staged --redact --no-banner --no-color --log-level error -v --exit-code 3 2>&1)"
+    case $? in
+        0) ;;
+        3) found="$out
+" ;;
+        *) scan_fail "gitleaks ($gl) failed: $out" ;;
+    esac
+else
+    echo "pre-commit (~/.claude/git-hooks): gitleaks not found; built-in secret patterns used." >&2
+fi
+# The built-in patterns: all of them without gitleaks; with it, only those its default rules
+# lack (Laravel APP_KEY, as of gitleaks 8.30.1).
+diff="$(git diff --cached --no-color --no-ext-diff -U0 --diff-filter=ACMR)" || scan_fail "the staged diff could not be read."
+# One line per added line: <file> TAB <line number> TAB <text>.
+added="$(printf '%s\n' "$diff" | awk '
+    /^diff --git / { hdr = 1; next }
+    hdr && /^\+\+\+ / { f = substr($0, 7); hdr = 0; next }
+    /^@@ / { split($3, a, ","); n = substr(a[1], 2) + 0; hdr = 0; next }
+    !hdr && /^\+/ { print f "\t" n "\t" substr($0, 2); n++ }' | grep -vE '(gitleaks|secret-scan):allow')"
+if [ -n "$added" ]; then
+    while IFS='|' read -r kind re; do
+        [ -n "$gl" ] && [ "$kind" != "Laravel APP_KEY" ] && continue
+        m="$(printf '%s\n' "$added" | grep -E -- "$re")"
+        [ $? -eq 2 ] && scan_fail "secret pattern \"$kind\" is not a valid grep -E regex."
+        [ -n "$m" ] && found="$found$(printf '%s\n' "$m" | awk -F '\t' -v k="$kind" '{ printf "  %s:%s  %s\n", $1, $2, k }')
+"
+    done <<'EOF'
+private key|-----BEGIN ([A-Z]+ )*PRIVATE KEY-----
+AWS access key|(^|[^A-Z0-9])(AKIA|ASIA)[A-Z0-9]{16}([^A-Z0-9]|$)
+GitHub token|(ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9]{36}|github_pat_[A-Za-z0-9_]{22,}
+Slack token|xox[abposr]-[A-Za-z0-9-]{10,}
+Stripe live key|(sk|rk)_live_[A-Za-z0-9]{20,}
+Google API key|AIza[0-9A-Za-z_-]{35}
+Anthropic API key|sk-ant-[A-Za-z0-9_-]{20,}
+OpenAI API key|sk-(proj-|svcacct-|admin-)?[A-Za-z0-9]{20,}
+Laravel APP_KEY|APP_KEY *= *["']?base64:[A-Za-z0-9+/]{20,}
+EOF
+fi
+envs="$(git diff --cached --name-only --diff-filter=ACMR | grep -E '(^|/)\.env(\.[^/]+)?$' | grep -vE '(^|/)\.env(\.[^./]+)?\.(example|testing|dist|sample)$')"
+[ -n "$envs" ] && found="$found$(printf '%s\n' "$envs" | sed 's/^/  /; s/$/  .env file/')
+"
+[ -n "$found" ] && scan_fail "this commit adds what looks like a secret (value not shown):
+$found
+Remove it (keep secrets in .env, which stays out of git), or mark a false positive with \"gitleaks:allow\" on that line."
+
+own="$(git rev-parse --git-common-dir)/hooks/pre-commit"
+[ -x "$own" ] && exec "$own" "$@"
+exit 0

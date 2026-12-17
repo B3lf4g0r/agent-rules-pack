@@ -1,0 +1,1 @@
+isolated-test-containers.md|- [Isolated test containers](isolated-test-containers.md) — WSL setups: tests needing services run in an nspawn container with its own network; never stop/reconfigure a WSL service
