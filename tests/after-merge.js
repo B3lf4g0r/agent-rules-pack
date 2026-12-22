@@ -36,7 +36,9 @@ case "$1 $2" in
   "pr view") [ -f "$d/view-$3" ] || { echo "no pull requests found for $3" >&2; exit 1; }; cat "$d/view-$3"; exit 0 ;;
   "pr list") shift 2; k=""
     while [ $# -gt 0 ]; do case "$1" in --head) k="head-$2" ;; --base) k="base-$2" ;; esac; shift; done
-    k="$(printf %s "$k" | tr / _)"; [ -f "$d/$k" ] && cat "$d/$k"; exit 0 ;;
+    k="$(printf %s "$k" | tr / _)"
+    case "$k" in base-*) [ -f "$d/listfail" ] && { echo "HTTP 502" >&2; exit 1; } ;; esac
+    [ -f "$d/$k" ] && cat "$d/$k"; exit 0 ;;
   "run list") [ -f "$d/runs" ] && cat "$d/runs"; exit 0 ;;
 esac
 echo "fake gh: unexpected: $*" >&2; exit 2
@@ -241,6 +243,15 @@ cas('worktree and open PR on the branch', () => {
   const res = run(r, '41', '42');
   check('worktree branch kept', exists(r, 'feat/w') && /Branch feat\/w: kept, a worktree uses it/.test(res.out), res);
   check('branch with an open PR on it kept', exists(r, 'feat/k') && /Branch feat\/k: kept, open PR\(s\) start from it: 43/.test(res.out) && res.code === 0, res);
+});
+
+cas('open PRs unknown', () => {
+  const r = repo('listfail');
+  feature(r, 'feat/u');
+  mergeOnGithub(r, 51, 'feat/u');
+  fs.writeFileSync(path.join(r.fake, 'listfail'), '');
+  const res = run(r, '51');
+  check('gh pr list failed: branch kept, reason given', res.code === 0 && exists(r, 'feat/u') && /Branch feat\/u: kept, GitHub could not say/.test(res.out), res);
 });
 
 cas('CI failure reported', () => {
