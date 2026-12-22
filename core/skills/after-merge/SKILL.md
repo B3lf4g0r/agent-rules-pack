@@ -25,6 +25,7 @@ bash ~/.claude/ops/after-merge.sh <repo> [PR ...]
 
 `<repo>` is the absolute path of the checkout. Add `--dry-run` to see the steps without changes. Read the whole output; the last line is `RESULT: OK` or `STOP: <reason>`.
 
+- The script reads GitHub with the account the repo sets (`agent.ghUser`), through `ops/git-identity.sh`. Any other `gh` command here goes the same way: `bash ~/.claude/ops/git-identity.sh gh <repo> <args>`.
 - `STOP`: nothing was changed after the reason it names. Report the reason and the next step it implies (commit the changes, wait for the run, give the PR number). Never work around it: no stash, reset, clean or retry with other options.
 - `FORCE_DELETE: <branch> <sha>`: a squash or rebase merge; the script checked the branch tip is exactly the PR's final commit. Run `git -C <repo> branch -D <branch>` as its own command (memory-guard asks at that moment); never in the same command as anything else.
 - A kept branch (extra commits, a worktree, an open PR on it) stays: report why.

@@ -4,7 +4,9 @@
 # 1. PR only: a push from a Claude Code shell (CLAUDECODE set) to a protected branch (main, master,
 #    production, the branch <remote>/HEAD names) is refused, whatever it carries. Work branches and
 #    tags pass. Pushes without CLAUDECODE (the user's own terminal) are not checked.
-# 2. core.hooksPath makes git skip each repo's own .git/hooks/pre-push. This file runs that hook
+# 2. In a repo that sets agent.ghUser, a push over HTTPS to github.com must use that account's token
+#    (ops/git-identity.sh, no network); the user's own pushes too. SSH: a note that the key decides.
+# 3. core.hooksPath makes git skip each repo's own .git/hooks/pre-push. This file runs that hook
 #    again only when it carries the marker "git-guard:run-own-hook", so old hooks (such as a
 #    stale husky install) stay asleep. stdin (the refs being pushed) and the arguments pass unchanged.
 remote="${1:-origin}"
@@ -25,6 +27,13 @@ EOF
         printf '%s\n' "pre-push (~/.claude/git-hooks): push to$bad refused: a protected branch changes only through a pull request (memory note pr-only-to-main). Push the work branch and open a pull request instead." >&2
         exit 1
     fi
+fi
+
+if [ -n "$refs" ] && git config --local --get agent.ghUser >/dev/null; then
+    bash "$(dirname "$0")/../ops/git-identity.sh" check . --push-url "${2:-}" >&2 || {
+        echo "pre-push (~/.claude/git-hooks): push stopped, the account could not be confirmed as this repo's agent.ghUser." >&2
+        exit 1
+    }
 fi
 
 own="$(git rev-parse --git-common-dir)/hooks/pre-push"

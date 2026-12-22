@@ -8,7 +8,7 @@ metadata:
 **A protected branch changes only through a pull request a human merges.** The agent never merges into a protected branch. Protected: `main`, `master`, `production` and the branch `origin/HEAD` names.
 
 1. Work on a branch, commit there, push the branch (`git push -u origin <branch>`).
-2. Open the PR with `gh pr create` without `--base`, so it targets the default branch, and say it is ready, with its link. Never stack a PR on another work branch: when it is merged, it lands in that branch, not in main. Two dependent changes are two PRs to main, the second opened after the first is merged. A human merges it; `gh pr merge` is denied to me.
+2. Open the PR with `bash ~/.claude/ops/git-identity.sh gh <repo> pr create` (it uses the account the repo sets) without `--base`, so it targets the default branch, and say it is ready, with its link. Never stack a PR on another work branch: when it is merged, it lands in that branch, not in main. Two dependent changes are two PRs to main, the second opened after the first is merged. A human merges it; `gh pr merge` is denied to me.
 3. When the user says it is merged: the `after-merge` skill (`~/.claude/ops/after-merge.sh`) checks the PR on GitHub, fast-forwards its base branch and deletes the local branch only when nothing is lost (memory note verify-merge-before-branch-delete). Branches on origin are not deleted from here; GitHub's **Automatically delete head branches** setting removes them, and until then a squash-merged one counts toward the pace limit below.
 4. A deploy or release runs from what the remote's protected branch holds after the merge, never from a local merge.
 

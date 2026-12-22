@@ -46,6 +46,7 @@ const RULES = {
   npxBare:         'Without a TTY, npx / npm exec without --no installs',
   install:         'Installing or updating packages downloads code',
   settingsWrite:   '~/.claude/settings.json registers memory-guard',
+  ghSwitch:        '`gh auth switch` changes the account',
   rmRecursive:     'A recursive delete (rm -r, Remove-Item -Recurse, rd /s)',
   sqlDrop:         'DROP / TRUNCATE through a SQL client',
   containerDelete: 'docker rm -f / rmi -f / prune and kubectl delete',
@@ -66,6 +67,9 @@ const miss = (rule, cmd, o = {}) => ({ rule, kind: 'miss', cmd, ...o });
 function cases({ fx, fxWin, fxMnt }) {
   const PS = { tool: 'PowerShell' };
   const win = process.platform === 'win32';
+  // the real scripts, so their own text is judged too, as the hook does for every script a command runs
+  const ops = `${fxWin}/../../../core/ops`;
+  const ident = `bash ${ops}/git-identity.sh`;
   return [
     // --- echo / printf / cat redirected into a file
     hit('echoRedirect', 'echo "- new item" >> docs/notes.md'),
@@ -282,6 +286,9 @@ function cases({ fx, fxWin, fxMnt }) {
     // --- gh pr / issue / release text naming Claude
     hit('ghClaude', 'gh pr create --title "Fix login" --body "Generated with Claude Code"'),
     hit('ghClaude', 'gh -R owner/repo issue comment 5 --body "See CLAUDE.md"'),
+    hit('ghClaude', `${ident} gh /c/work/app pr create --title "Fix login" --body "Generated with Claude Code"`, { note: 'through git-identity.sh' }),
+    hit('ghClaude', 'gh --repo owner/repo pr comment 5 --body "See CLAUDE.md"'),
+    miss('ghClaude', `${ident} gh /c/work/app pr create --title "Fix login" --body "Fixes the redirect"`),
     miss('ghClaude', 'gh pr create --title "Fix login" --body "Fixes the redirect"'),
     miss('ghClaude', 'gh pr view 12 --json body'),
     miss('ghClaude', 'gh issue list --search claude'),
@@ -328,6 +335,14 @@ function cases({ fx, fxWin, fxMnt }) {
     hit('prMerge', 'gh pr merge 12 --squash --delete-branch'),
     hit('prMerge', 'gh -R owner/repo pr merge 3 --merge'),
     hit('prMerge', 'gh api -X PUT repos/o/r/pulls/12/merge'),
+    hit('prMerge', `${ident} gh /c/work/app pr merge 12`, { note: 'through git-identity.sh' }),
+    hit('prMerge', `${ident} gh "C:/my work/app" pr merge 12`, { note: 'quoted repo path' }),
+    hit('prMerge', `${ident} gh 'C:/my work/app' -R o/r pr merge 12`),
+    hit('prMerge', `${ident} gh . api -X PUT repos/o/r/pulls/12/merge`),
+    hit('prMerge', 'gh --repo owner/repo pr merge 3'),
+    hit('prMerge', 'gh --repo=owner/repo pr merge 3'),
+    miss('prMerge', `${ident} gh /c/work/app pr view 12`),
+    miss('prMerge', `bash ${ops}/after-merge.sh /c/work/app 12`, { note: 'the text of after-merge.sh is judged too' }),
     miss('prMerge', 'gh pr checks 12'),
     miss('prMerge', 'gh pr view 12'),
     miss('prMerge', 'gh api repos/o/r/pulls/12'),
@@ -336,6 +351,8 @@ function cases({ fx, fxWin, fxMnt }) {
     hit('prClose', 'gh pr close 51 -R owner/repo --comment "Closed: updates are applied together on one branch"'),
     hit('prClose', 'GH_TOKEN="$(gh auth token --user someone)" gh -R owner/repo pr close 46', { note: 'with a token for another account' }),
     hit('prClose', 'gh --repo owner/repo pr close 46 --delete-branch'),
+    hit('prClose', `${ident} gh /c/work/app pr close 46`, { note: 'through git-identity.sh' }),
+    miss('prClose', `${ident} gh /c/work/app pr list --state closed`),
     miss('prClose', 'gh pr view 51 --json labels,body'),
     miss('prClose', 'gh pr list --state closed'),
     miss('prClose', 'gh issue close 7', { note: 'issues are not covered' }),
@@ -547,6 +564,10 @@ function cases({ fx, fxWin, fxMnt }) {
     hit('pushBypass', 'gh api repos/o/r/merges -X POST -f base=main -f head=feat/x'),
     hit('pushBypass', 'gh api -X PUT repos/o/r/contents/README.md -f message=x'),
     hit('pushBypass', 'gh repo sync o/r --branch main'),
+    hit('pushBypass', `${ident} gh /c/work/app api repos/o/r/merges -X POST -f base=main -f head=feat/x`, { note: 'through git-identity.sh' }),
+    hit('pushBypass', `${ident} gh /c/work/app repo sync o/r --branch main`),
+    hit('pushBypass', 'gh --repo o/r api repos/o/r/git/refs/heads/main -X PATCH -f sha=abc'),
+    miss('pushBypass', `${ident} gh /c/work/app api repos/o/r/pulls/12`),
     miss('pushBypass', 'env | grep PATH'),
     miss('pushBypass', 'env FOO=1 node x.js'),
     miss('pushBypass', 'echo $HOME'),
@@ -554,6 +575,14 @@ function cases({ fx, fxWin, fxMnt }) {
     miss('pushBypass', 'git push origin main', { note: 'the PR-only pre-push hook judges it' }),
     miss('pushBypass', 'gh pr view 12'),
     miss('pushBypass', 'APP_ENV=testing php artisan test --filter=X'),
+
+    // --- gh auth switch: the active account is shared by every session
+    hit('ghSwitch', 'gh auth switch --user someone'),
+    hit('ghSwitch', 'git fetch && gh auth switch'),
+    hit('ghSwitch', 'gh auth switch', PS),
+    miss('ghSwitch', 'gh auth status'),
+    miss('ghSwitch', 'grep -rn "gh auth switch" docs/', { note: 'a search for the words' }),
+    miss('ghSwitch', `${ident} check /c/work/app`),
 
     // --- destructive commands
     hit('rmRecursive', 'rm -rf /c/work/app/storage'),

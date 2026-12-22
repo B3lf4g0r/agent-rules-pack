@@ -24,7 +24,7 @@ Deliver: $ARGUMENTS (target empty = every environment the project has, staging f
 ### Steps
 
 0. **Dependencies** (only with `deps`): follow `/update-deps` (14-day rule, proposal, the user's yes, applied on its own branch), then continue from step 2 on that branch.
-1. **Ready**: the change committed on its branch or merged into the main branch; `git -C <project> status --short --branch` (nothing of mine uncommitted; the user's edits named and left alone); no test run or script still running before any branch switch.
+1. **Ready**: the change committed on its branch or merged into the main branch; `git -C <project> status --short --branch` (nothing of mine uncommitted; the user's edits named and left alone); no test run or script still running before any branch switch. `bash ~/.claude/ops/git-identity.sh check <project>`: a stop there stops the delivery; hand the user the fix it prints.
 2. **Local checks**: the project's own pre-push checks (its CLAUDE.md lists them), affected tests only. The full suite is the user's: hand the exact command for `!`. A check already green on the same code is not rerun.
 3. **Release**: the project's release convention (CHANGELOG, version, release commit) on the branch, before push or PR.
 4. **SQL / migrations**: if the project applies schema changes by hand on an environment, hand the SQL to the user and wait until the user confirms it ran before code reaches it; write that confirmation down (memory note write-down-what-the-user-did).
@@ -33,7 +33,7 @@ Deliver: $ARGUMENTS (target empty = every environment the project has, staging f
 7. **Live**: its documented procedure (scripts, `git pull` + release script, upload). Never run a cache or build step the project forbids (for example Laravel `config:cache`).
 8. **Browser check**: open the changed pages on the environment in a browser (a browser automation tool when one is available); say what was seen. Skip it when no web UI changed, and say so.
 9. **Notes**: whatever the project keeps (release notes, delivery log, CHANGELOG, `docs/STATUS.md`, TODO).
-10. **Push / PR** only when the user says.
+10. **Push / PR** only when the user says; every `gh` command as `bash ~/.claude/ops/git-identity.sh gh <project> <args>`.
 
 ### Guardrails
 

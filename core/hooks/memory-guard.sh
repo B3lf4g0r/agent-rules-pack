@@ -108,7 +108,19 @@ none() {   # none <newline + regexes> <text>: 0 when every regex is valid and no
     grep -Eq -- "${1#?}" <<<"$2" 2>/dev/null
     [ $? -eq 1 ]
 }
-nothing_matches && exit 0
+
+# In a repo with its own GitHub account (agent.ghUser), a gh command typed directly would run with gh's active account.
+# Judged by the session's folder: a gh aimed at another folder is not seen. gh auth / config / version pass.
+bare_gh() {
+    local re='("command"[[:space:]]*:[[:space:]]*"|[;&|(]|\\n)[[:space:]]*([A-Za-z_]+=[^ ]* +)*gh(\.exe)?( +(-R|--repo)[ =][^ ]+)* +(api|attestation|browse|cache|codespace|gist|issue|label|org|pr|project|release|repo|ruleset|run|search|secret|status|variable|workflow)([^a-z-]|$)'
+    [ "$broken" = deny ] && [[ "$cmdtext" =~ $re ]] && git -C "$cwdp" config --local --get agent.ghUser >/dev/null 2>&1
+}
+GH_REASON='This repo sets its own GitHub account (git config --local agent.ghUser), and a gh command typed directly runs with the account that is active in gh. Run it as: bash ~/.claude/ops/git-identity.sh gh <repo> <the same arguments>'
+
+if nothing_matches; then
+    bare_gh && say deny "$GH_REASON"
+    exit 0
+fi
 
 decide() {   # decide <deny|ask>: 0 and the first matching rule's reason; 1 when none
     # matches; 2 and the file line number of a rule whose regex grep -E rejects
@@ -141,6 +153,7 @@ decide() {   # decide <deny|ask>: 0 and the first matching rule's reason; 1 when
 }
 
 dec=deny; reason="$(decide deny)"; rc=$?
+[ "$rc" -eq 1 ] && bare_gh && say deny "$GH_REASON"
 if [ "$rc" -eq 1 ]; then dec=ask; reason="$(decide ask)"; rc=$?; fi
 case "$rc" in
     0) say "$dec" "$reason" ;;
