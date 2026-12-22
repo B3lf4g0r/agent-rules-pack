@@ -100,7 +100,7 @@ for f in index.lock MERGE_HEAD CHERRY_PICK_HEAD REVERT_HEAD rebase-merge rebase-
 done
 busy_procs() {   # processes (not this script or its callers) whose working folder is in the repo and look like a run
     [ -r /proc/self/cmdline ] || return 0
-    local anc=" $$ " p=$$ i=0 d pid cwd cmd
+    local anc=" $$ " p=$$ i=0 d pid cwd cmd long
     while [ $i -lt 64 ]; do
         p="$(cat "/proc/$p/ppid" 2>/dev/null || sed -n 's/^PPid:[[:space:]]*//p' "/proc/$p/status" 2>/dev/null)"
         case "$p" in ''|0|1) break ;; esac
@@ -110,6 +110,8 @@ busy_procs() {   # processes (not this script or its callers) whose working fold
         pid="${d#/proc/}"
         case "$anc" in *" $pid "*) continue ;; esac
         cwd="$(readlink "$d/cwd" 2>/dev/null)" || continue
+        # a process started from a short Windows name (RUNNER~1) shows that name here; $top is always the long one
+        case "$cwd" in *~[0-9]*) long="$(cygpath -wl "$cwd" 2>/dev/null)" && cwd="$(cygpath -u "$long")" ;; esac
         case "$cwd" in "$top"|"$top"/*) ;; *) continue ;; esac
         cmd="$(tr '\0' ' ' <"$d/cmdline" 2>/dev/null)"
         case "$cmd" in

@@ -277,7 +277,23 @@ const procCase = new Promise((resolve) => {
   }, 1500);
 });
 
-procCase.then(() => {
+// the same, for a run started from the repo's short Windows name (WORK~1): /proc shows the name it was started with
+const shortCase = procCase.then(() => new Promise((resolve) => {
+  if (process.platform !== 'win32') return resolve();
+  let r;
+  try { r = repo('busy-short'); feature(r, 'feat/v'); mergeOnGithub(r, 14, 'feat/v'); } catch (e) { check(`busy, short name: threw ${e.message}`, false); return resolve(); }
+  const short = spawnSync(bash, ['-c', 'cygpath -d "$1"', '-', r.dir], { encoding: 'utf8' }).stdout.trim();
+  if (!short.includes('~')) { console.log('skip busy run, short Windows name: short names are off on this drive'); return resolve(); }
+  const child = spawn(bash, ['-c', 'sleep 20; : artisan test'], { cwd: short, env: baseEnv, windowsHide: true, stdio: 'ignore' });
+  setTimeout(() => {
+    const res = run(r, '14');
+    child.kill();
+    check('busy run, short Windows name: STOP, nothing changed', res.code === 1 && /test, build or deploy run is working/.test(res.last) && exists(r, 'feat/v'), res);
+    resolve();
+  }, 1500);
+}));
+
+shortCase.then(() => {
   let bad = 0;
   for (const x of results) {
     if (!x.ok) bad++;
