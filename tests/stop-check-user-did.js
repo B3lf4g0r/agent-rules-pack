@@ -78,6 +78,11 @@ const cases = [
     ['a subagent\'s report saying "am rulat testele"', () => run('verifică pagina', [GIT], REPLY, {}, ['am rulat testele']), 'pass'],
     ['claim after three notifications, tool ran before them', () => run('verifică pagina', [GIT], 'Verificările trec.',{}, ['a', 'b', 'c']), 'pass'],
     ['claim after three notifications, no tool at all', () => run('verifică pagina', [], 'Verificările trec.',{}, ['a', 'b', 'c']), 'block: claim without evidence'],
+    // words that begin or end with a Romanian letter, which `\b` does not count as one
+    ['claim with diacritics: "funcționează"', () => run('verifică pagina', [], 'Pagina funcționează.'), 'block: claim without evidence'],
+    ['conditional: "funcționează doar dacă"', () => run('verifică pagina', [], 'Pagina funcționează doar dacă rulezi migrarea.'), 'pass'],
+    ['apology with diacritics: "îmi pare rău"', () => run('verifică pagina', [GIT], 'Greșeala e la mine, îmi pare rău.'), 'block: promise/apology'],
+    ['apology with diacritics: "scuză-mă"', () => run('verifică pagina', [GIT], 'Pagina e alta, scuză-mă.'), 'block: promise/apology'],
 ];
 
 let fail = 0;
