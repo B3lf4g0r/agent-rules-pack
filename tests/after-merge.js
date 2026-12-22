@@ -21,7 +21,8 @@ const bash = process.env.GUARD_BASH
     : 'bash');
 if (!bash) { console.error('setup: Git Bash not found; set GUARD_BASH'); process.exit(2); }
 
-const work = fs.mkdtempSync(path.join(os.tmpdir(), 'after-merge-'));
+// the long name: a short Windows one (RUNNER~1) never equals the folder /proc shows for a running process
+const work = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'after-merge-')));
 const home = path.join(work, 'home');
 fs.mkdirSync(home);
 fs.writeFileSync(path.join(home, '.gitconfig'), '[user]\n\tname = am test\n\temail = am@example.com\n[commit]\n\tgpgsign = false\n[core]\n\tautocrlf = false\n');

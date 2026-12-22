@@ -1,0 +1,3 @@
+# LF in every checkout: with CRLF (core.autocrlf=true on Windows) the guards read a \r into each rule and their JSON
+# answer is invalid.
+* text=auto eol=lf
