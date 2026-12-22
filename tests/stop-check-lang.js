@@ -82,6 +82,10 @@ const cases = [
     ['English reply after five notifications', () => run([], EN_LINE, {}, Array(5).fill(NOTICE)), 'block: language:'],
     ['English reply after five interrupts', () => run([], EN_LINE, {}, Array(5).fill(INTERRUPT)), 'block: language:'],
     ['English reply, user now writes English', () => run([], EN_LINE, {}, Array(5).fill('please run the build')), 'pass'],
+    // words both languages have do not make an English user Romanian
+    ['English user who says ok and merge', () => run([], EN_LINE, {}, Array(5).fill('ok, please merge it')), 'pass'],
+    ['English user who says care and cat', () => run([], EN_LINE, {}, Array(5).fill('take care of the null case, then cat the file')), 'pass'],
+    ['Romanian without diacritics: "am facut merge"', () => run([], EN_LINE, {}, [...Array(4).fill('please run the build'), 'am facut merge']), 'block: language:'],
 ];
 
 let fail = 0;

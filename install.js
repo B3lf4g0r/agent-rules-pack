@@ -108,7 +108,20 @@ function hookScript(h) {
 }
 const matcherOf = (g) => g.matcher || '*';
 
-function mergeSettings() {
+// Fields that decide what happens when a hook fails: memory-guard without onFailure lets the call through.
+const FIELDS = ['timeout', 'onFailure'];
+async function alignFields(where, yours, pack) {
+  const diff = FIELDS.filter((k) => pack[k] !== undefined && yours[k] !== pack[k]);
+  if (!diff.length) return false;
+  const show = (h) => diff.map((k) => `${k} ${h[k] === undefined ? 'not set' : h[k]}`).join(', ');
+  const text = `${where}: ${hookScript(yours).key} has ${show(yours)}; the pack uses ${show(pack)}.`;
+  if (args.dry) { log(`would ask: ${text}`); return false; }
+  if (!(await ask(`${text} Change it?`))) return false;
+  for (const k of diff) yours[k] = pack[k];
+  return true;
+}
+
+async function mergeSettings() {
   const file = path.join(T, 'settings.json');
   let settings = {};
   if (fs.existsSync(file)) {
@@ -125,20 +138,22 @@ function mergeSettings() {
   if (odd.length) { log(`settings.json: hooks.${odd.join(', hooks.')} is not a list; hooks NOT added. Fix it and run again.`); return; }
   const added = [];
   const skipped = [];
+  let changed = 0;
   for (const [event, groups] of Object.entries(wanted)) {
     const cur = (settings.hooks[event] = settings.hooks[event] || []);
     for (const g of groups) {
       const known = cur.filter((x) => matcherOf(x) === matcherOf(g)).flatMap((x) => x.hooks || []);
-      const fresh = g.hooks.filter((h) => {
+      const fresh = [];
+      for (const h of g.hooks) {
         const want = hookScript(h);
         const yours = known.filter((k) => hookScript(k).key === want.key);
         if (yours.length) {
-          if (!yours.some((k) => hookScript(k).args === want.args)) log(`kept yours: ${yours[0].command}`);
-          return false;
-        }
-        if (!php && /^php /.test(h.command)) { skipped.push(`${event}: ${h.command} (php not found)`); return false; }
-        return true;
-      });
+          const same = yours.find((k) => hookScript(k).args === want.args);
+          if (!same) log(`kept yours: ${yours[0].command}`);
+          if (await alignFields(`${event} [${matcherOf(g)}]`, same || yours[0], h)) changed++;
+        } else if (!php && /^php /.test(h.command)) skipped.push(`${event}: ${h.command} (php not found)`);
+        else fresh.push(h);
+      }
       if (!fresh.length) continue;
       let target = cur.find((x) => matcherOf(x) === matcherOf(g));
       if (!target) { target = g.matcher ? { matcher: g.matcher, hooks: [] } : { hooks: [] }; cur.push(target); }
@@ -147,9 +162,11 @@ function mergeSettings() {
     }
   }
   for (const s of skipped) log(`skipped hook: ${s}`);
-  if (!added.length) { log('settings.json: every hook is already there'); return; }
-  log(`settings.json: ${args.dry ? 'would add' : 'adding'} ${added.length} hook(s):`);
+  if (!added.length) log('settings.json: every hook is already there');
+  else log(`settings.json: ${args.dry ? 'would add' : 'adding'} ${added.length} hook(s):`);
   for (const a of added) log(`  + ${a}`);
+  if (changed) log(`settings.json: ${changed} hook(s) changed`);
+  if (!added.length && !changed) return;
   if (args.dry) return;
   if (fs.existsSync(file)) fs.copyFileSync(file, `${file}.bak-${stamp}`);
   const text = JSON.stringify(settings, null, 2) + '\n';
@@ -165,9 +182,14 @@ async function gitHooksPath() {
   if (now === dir) { log('git core.hooksPath already points at the pack hooks'); return; }
   const note = now ? ` (it replaces the current value ${now}; per-repo .git/hooks stop running)` : ' (per-repo .git/hooks stop running)';
   if (args.dry) { log(`would ask: set git core.hooksPath to ${dir}${note}`); return; }
+  log('The git hooks: branch rules act only inside Claude Code; the secret scan runs on every commit, yours included.');
   if (await ask(`Set git's global core.hooksPath to ${dir}${note}?`)) {
-    spawnSync('git', ['config', '--global', 'core.hooksPath', dir]);
-    log('core.hooksPath set');
+    const set = spawnSync('git', ['config', '--global', 'core.hooksPath', dir], { encoding: 'utf8' });
+    if (set.status === 0) log('core.hooksPath set');
+    else {
+      log(`core.hooksPath NOT set, so the git hooks are not active: ${(set.stderr || String(set.error || '')).trim()}`);
+      log(`Fix that, then run: git config --global core.hooksPath "${dir}"`);
+    }
   } else log(`git hooks not enabled. Later: git config --global core.hooksPath "${dir}"`);
 }
 
@@ -198,7 +220,7 @@ async function gitHooksPath() {
     log('WSL rules are in WSL-RULES.md: add the line "@WSL-RULES.md" to your CLAUDE.md to load them.');
   }
   log(`files: ${counts.added} added, ${counts.same} unchanged, ${counts.replaced} replaced (backed up), ${counts.kept} kept as they were`);
-  if (!args.noSettings) mergeSettings();
+  if (!args.noSettings) await mergeSettings();
   if (!args.noGit) await gitHooksPath();
   rl.close();
   log('Done. Restart Claude Code so it loads the hooks.');

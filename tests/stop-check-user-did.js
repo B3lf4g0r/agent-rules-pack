@@ -31,7 +31,8 @@ let n = 0;
 const asst = (content) => ({ type: 'assistant', message: { role: 'assistant', content } });
 const result = (id, content) => ({ type: 'user', message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: id, content }] } });
 // one turn: the user's message, the tool calls (`tools`: [name, input] pairs) with their results, then `final`
-function run(user, tools, final, extra = {}) {
+// `notices`: task notifications stored as user entries before the final reply
+function run(user, tools, final, extra = {}, notices = []) {
     const file = path.join(work, `t${++n}.jsonl`);
     const lines = [{ type: 'user', message: { role: 'user', content: user } }];
     tools.forEach(([name, input], i) => {
@@ -39,6 +40,7 @@ function run(user, tools, final, extra = {}) {
         lines.push(asst([{ type: 'tool_use', id, name, input }]));
         lines.push(result(id, 'ok'));
     });
+    for (const t of notices) lines.push({ type: 'user', message: { role: 'user', content: `<task-notification>\n${t}\n</task-notification>` } });
     lines.push(asst([{ type: 'text', text: final }]));
     fs.writeFileSync(file, lines.map((l) => JSON.stringify(l)).join('\n') + '\n');
     const input = { session_id: 's', transcript_path: file, cwd: work, hook_event_name: 'Stop', stop_hook_active: false, last_assistant_message: final, ...extra };
@@ -72,6 +74,10 @@ const cases = [
     // a pasted note quoting an earlier "am rulat sql-ul" must not block every reply of the session
     ['pasted note quoting "am rulat sql-ul"', () => run(PASTED, [], REPLY), 'pass'],
     ['pasted note plus the user\'s own "am rulat sql-ul"', () => run(PASTED + '\nam rulat sql-ul', [], REPLY), 'block: user did:'],
+    // a background task's notification is not the user's word, nor one of the three turns that hold the evidence
+    ['a subagent\'s report saying "am rulat testele"', () => run('verifică pagina', [GIT], REPLY, {}, ['am rulat testele']), 'pass'],
+    ['claim after three notifications, tool ran before them', () => run('verifică pagina', [GIT], 'Verificările trec.',{}, ['a', 'b', 'c']), 'pass'],
+    ['claim after three notifications, no tool at all', () => run('verifică pagina', [], 'Verificările trec.',{}, ['a', 'b', 'c']), 'block: claim without evidence'],
 ];
 
 let fail = 0;

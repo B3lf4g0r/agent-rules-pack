@@ -49,6 +49,9 @@ if [ -f "$dst/package.json" ] && [ ! -d "$dst/node_modules" ]; then
 fi
 
 cd "$dst" || exit 2
+sum() { [ -f "$1" ] && cksum < "$1"; }   # nothing for a missing file
+was=()
+for f in "${back[@]}"; do was+=("$(sum "$dst/$f")"); done
 "$@" 9>&-
 rc=$?
 
@@ -58,9 +61,14 @@ if [ -d "$dst/temp" ]; then
     tback="$(rsync -rlt --update --itemize-changes "$dst/temp/" "$src/temp/" | grep -v '^\.d')"
     [ -z "$tback" ] || { echo "wsl-run: copied back to the Windows project, under temp/:" >&2; printf '%s\n' "$tback" >&2; }
 fi
-for f in "${back[@]}"; do
-    if [ -f "$dst/$f" ] && ! cmp -s "$dst/$f" "$src/$f"; then
+# A manifest goes back only when the run changed it, and never over one edited on Windows during the run.
+for i in "${!back[@]}"; do
+    f="${back[$i]}"
+    [ -f "$dst/$f" ] && [ "$(sum "$dst/$f")" != "${was[$i]}" ] && ! cmp -s "$dst/$f" "$src/$f" || continue
+    if [ "$(sum "$src/$f")" = "${was[$i]}" ]; then
         cp "$dst/$f" "$src/$f" && echo "wsl-run: copied back $f to the Windows project" >&2
+    else
+        echo "wsl-run: CONFLICT: $f changed both in the run and on Windows; the Windows file was kept, the run's version is $dst/$f until the next run" >&2
     fi
 done
 changed=''

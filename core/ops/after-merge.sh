@@ -155,8 +155,10 @@ for i in "${!heads[@]}"; do
         say "Branch $h: kept, it is the base branch."
     elif printf '%s\n' "$worktrees" | grep -qx "branch refs/heads/$h"; then
         say "Branch $h: kept, a worktree uses it ($(printf '%s\n' "$worktrees" | grep -B2 -x "branch refs/heads/$h" | sed -n 's/^worktree //p'))."
-    elif open="$(ghq pr list --base "$h" --state open --json number --jq '.[].number' | tr '\n' ' ')"; [ -n "${open// /}" ]; then
-        say "Branch $h: kept, open PR(s) start from it: $open"
+    elif ! open="$(ghq pr list --base "$h" --state open --json number --jq '.[].number')"; then
+        say "Branch $h: kept, GitHub could not say whether an open PR starts from it; run again later."
+    elif [ -n "$open" ]; then
+        say "Branch $h: kept, open PR(s) start from it: $(printf '%s' "$open" | tr '\n' ' ')"
     elif [ "$tip" != "$oid" ]; then
         if git cat-file -e "$oid^{commit}" 2>/dev/null; then
             extra="$(git log --oneline "$oid..$tip")"

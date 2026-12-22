@@ -5,8 +5,9 @@
 'use strict';
 
 // A Romanian user message: diacritics or frequent short Romanian words, with and without diacritics (users often
-// type without them). Not "de", "la", "a", "o", "e": they are Spanish / English / Italian words too.
-const RO_USER = /[ăâîșțşţ]|\b(și|si|să|sa|că|ca|nu|este|ce|pentru|asta|acum|care|hai|da|sau|mai|cum|daca|dacă|iar|aici|poti|poți|vezi|dupa|după|inca|încă|cat|cât|fara|fără|trebuie|merge|facem|treci|trecem|continua|continuă|bine|deja|ok)\b/i;
+// type without them). Not "de", "la", "a", "o", "e": they are Spanish / English / Italian words too. Not "ok", "merge",
+// "care", "cat": one match is enough, and an English user writes them.
+const RO_USER = /[ăâîșțşţ]|\b(și|si|să|sa|că|ca|nu|este|sunt|ce|pentru|asta|acum|apoi|hai|da|sau|mai|cum|daca|dacă|iar|aici|poti|poți|vreau|vezi|dupa|după|inca|încă|cât|fara|fără|trebuie|facem|facut|rulat|treci|trecem|continua|continuă|bine|deja)\b/i;
 
 // Stored as user messages, but not the user's words: command echoes, "!" commands and their output, background-task
 // notices, interrupts, reminders.
@@ -64,20 +65,6 @@ function drift(text) {
     return null;
 }
 
-/** The latest message the user typed (not a tool result, not a command echo), from the transcript entries. */
-function lastUserText(entries) {
-    for (let i = entries.length - 1; i >= 0; i--) {
-        const o = entries[i];
-        if (!o || o.type !== 'user' || o.isMeta) continue;
-        const c = o.message && o.message.content;
-        let t = null;
-        if (typeof c === 'string') t = c;
-        else if (Array.isArray(c) && !c.some(b => b.type === 'tool_result')) t = c.filter(b => b.type === 'text').map(b => b.text).join('\n');
-        if (t !== null && !/^\s*<(command-|local-command|system-reminder)/.test(t)) return { index: i, text: t };
-    }
-    return { index: -1, text: '' };
-}
-
 /** The user writes Romanian: one of the last 5 typed messages reads as Romanian (a paste of code or JSON has no words). */
 function userWritesRomanian(entries) {
     let seen = 0;
@@ -103,4 +90,4 @@ function readTranscript(path) {
     } catch (e) { return []; }
 }
 
-module.exports = { RO_USER, NOT_TYPED, drift, prose, lastUserText, userWritesRomanian, readTranscript };
+module.exports = { RO_USER, NOT_TYPED, drift, prose, userWritesRomanian, readTranscript };

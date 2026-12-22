@@ -54,11 +54,12 @@ function listSessions(dir, projectFilter) {
 }
 
 function snippet(text, foldedWords) {
-  const flat = text.replace(/\s+/g, ' ');
+  // redacted before the cut, which could part "password:" from its value
+  const flat = redact(text.replace(/\s+/g, ' '));
   const at = Math.max(0, fold(flat).indexOf(foldedWords[0]));
   const start = Math.max(0, at - Math.floor(SNIPPET / 3));
   const cut = flat.slice(start, start + SNIPPET);
-  return redact((start > 0 ? '…' : '') + cut + (start + SNIPPET < flat.length ? '…' : ''));
+  return (start > 0 ? '…' : '') + cut + (start + SNIPPET < flat.length ? '…' : '');
 }
 
 async function scan({ project, file }, o, words, hits) {

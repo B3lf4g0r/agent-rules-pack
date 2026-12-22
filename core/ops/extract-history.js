@@ -125,7 +125,9 @@ async function processFile(file) {
         }
         if (b.name.startsWith('mcp__')) inc(P.mcp, b.name.split('__').slice(0, 2).join('__'));
         if ((b.name === 'Bash' || b.name === 'PowerShell') && typeof inp.command === 'string') {
-          const head = inp.command.trim().split(/\s+/).slice(0, 2).join(' ').replace(/[^\w ./:-]/g, '').slice(0, 40);
+          // redacted before the cleanup: without its "=" a KEY=value no longer looks like a secret
+          const command = redact(inp.command.trim().replace(/^(?:[A-Za-z_]\w*=(?:"[^"]*"|'[^']*'|\S*)\s+)+/, ''));
+          const head = command.split(/\s+/).slice(0, 2).join(' ').replace(/[^\w ./:[\]-]/g, '').slice(0, 40);
           inc(P.bashHeads, head);
         }
       }

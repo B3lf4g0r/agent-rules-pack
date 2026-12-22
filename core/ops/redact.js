@@ -12,6 +12,8 @@ const SECRET_PATTERNS = [
   /base64:[A-Za-z0-9+/=]{20,}/g,
   /-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z ]*PRIVATE KEY-----/g,
   /((?:password|passwd|pwd|secret|token|api[_-]?key|DB_PASSWORD|MAIL_PASSWORD)\s*[:=]\s*)\S+/gi,
+  // the password glued to -p of a MySQL client (mysql -uroot -pX)
+  /(\b(?:mysql|mariadb)[\w-]*(?:\.exe)?\s(?:[^\n;|&]*?\s)?-p)("[^"]*"|'[^']*'|[^\s"';|&]+)/g,
   // any .env-style KEY=value (DB_USERNAME=, MAIL_HOST=, APP_KEY=, ...)
   /(\b[A-Z][A-Z0-9_]{2,}\s*=\s*)("[^"]*"|'[^']*'|\S+)/g,
   // value after a password / user word in English or Romanian ("parola: x", "user x", "pass x")

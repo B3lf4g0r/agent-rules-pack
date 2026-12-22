@@ -32,6 +32,10 @@ mem="$proj/memory"
 seeded=""
 updated=""
 mkdir -p "$mem" 2>/dev/null || exit 0
+# an unfinished last line would be glued to the first appended one, and lost when that one is next replaced
+if [ -s "$mem/MEMORY.md" ] && [ -n "$(tail -c 1 "$mem/MEMORY.md")" ]; then
+    printf '\n' >> "$mem/MEMORY.md"
+fi
 for f in "$tpl"/*.md; do
     [ -f "$f" ] || continue
     name="$(basename "$f")"

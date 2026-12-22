@@ -9,6 +9,7 @@ Everything here is plain text you can read before installing. Nothing phones hom
 
 | Tool | Needed for | Without it |
 |---|---|---|
+| Claude Code 2.1.295+ | `memory-guard` blocking a call when the hook itself fails (`onFailure`) | a hook that crashes or times out lets the call through |
 | Node.js 18+ | `install.js`, every `.js` hook, the tests | nothing works |
 | bash (Git Bash on Windows) | `memory-guard.sh`, `ask-risky.sh`, `seed-project-memory.sh`, the git hooks | those hooks fail; `memory-guard` then blocks (fail-closed) |
 | PHP 8+ | `decision-lookup.php`, `branch-guard.php` | the installer leaves those hooks out |
@@ -38,7 +39,8 @@ The installer:
   `@CLAUDE.pack.md` to your `CLAUDE.md` to load it);
 - merges the hooks of `settings-hooks.json` into `~/.claude/settings.json`: a hook whose script
   (`hooks/<file>`) already runs for the same event and matcher is skipped, however you wrote its command, and your
-  own arguments stay (`kept yours: ...`); the old file is kept as `settings.json.bak-<time>`; it stops if your
+  own arguments stay (`kept yours: ...`); it asks before changing a `timeout` or `onFailure` of yours that differs
+  from the pack's; the old file is kept as `settings.json.bak-<time>`; it stops if your
   `settings.json` is not valid JSON;
 - asks before setting git's global `core.hooksPath` to `~/.claude/git-hooks` (this replaces any value you have, and
   per-repo `.git/hooks` no longer run by themselves; see "Git hooks" below for which ones the pack still calls).
@@ -116,7 +118,8 @@ guard rule off: delete or comment out its line in `memory-guard.rules`. The tool
 
 ### Git hooks (`core/git-hooks/`)
 
-They act only inside Claude Code (when `CLAUDECODE` is set); your own terminal is never blocked.
+The branch rules act only inside Claude Code (when `CLAUDECODE` is set). The secret scan runs on every commit, yours
+included, and stops one that adds a secret or a `.env` file.
 
 - `pre-commit`: refuses commits on `main`, `master`, `production` and the branch `origin/HEAD` names; scans the
   staged changes for secrets (gitleaks, or built-in patterns) and refuses committed `.env*` files except
@@ -211,6 +214,10 @@ node tests/fit-audit.js      # fit-audit scripts and extract-history.js on small
 node tests/after-merge.js    # after-merge.sh against throwaway repos and a fake gh
 node tests/project-review.js # project-review scripts on a hostile fake project: repo, folder, archives
 node tests/install.js        # install.js in a throwaway folder with a throwaway git config
+node tests/seed-memory.js    # seed-project-memory.sh
+node tests/small-hooks.js    # resume-check, post-compact, post-edit, branch-guard
+node tests/recall.js
+node tests/wsl-scripts.js    # wsl-run.sh (Windows, with a fake wsl.exe) and wsl-mirror.sh (Linux or WSL, needs rsync)
 node optional/perf/tool-times.js --self-test
 ```
 

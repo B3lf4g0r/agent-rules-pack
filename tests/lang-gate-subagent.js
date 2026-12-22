@@ -87,6 +87,21 @@ cases.push(['main, English reply before a "!"', () => scenario({ text: TEXT.Roma
 // 2. subagent: the main transcript's line is not the agent's; its own English is normal
 for (const lang of ['English', 'Spanish', 'Romanian']) cases.push([`subagent, main line in ${lang}`, () => scenario({ text: TEXT[lang] }, agent), 'allow']);
 cases.push(['subagent, English tool description', () => scenario({ text: TEXT.Romanian }, { ...agent, tool_name: 'Bash', tool_input: { command: 'ls', description: 'List the files in the proposed folder' } }), 'allow']);
+// 3. the first call of a session deletes session state unused for over 30 days, and nothing else in the folder
+cases.push(['old session state deleted, the rest kept', () => {
+    const dir = path.join(work, 'state');
+    fs.mkdirSync(dir, { recursive: true });
+    const old = ['lang-gate-old.json', 'last-prompt-old.txt', 'ctx-warned-old.txt'];
+    const kept = ['lang-gate-counter.json', 'other-old.json', 'lang-gate-recent.json'];
+    for (const f of [...old, ...kept]) {
+        fs.writeFileSync(path.join(dir, f), '{}');
+        const days = f.includes('recent') ? 29 : 31;
+        fs.utimesSync(path.join(dir, f), new Date(), new Date(Date.now() - days * 86400000));
+    }
+    scenario({ text: TEXT.Romanian });
+    const there = (f) => fs.existsSync(path.join(dir, f));
+    return `old left: ${old.filter(there).length}, kept: ${kept.filter(there).length}`;
+}, 'old left: 0, kept: 3']);
 
 let fail = 0;
 console.log(`hook: ${src}`);
