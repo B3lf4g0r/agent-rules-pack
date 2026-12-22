@@ -81,6 +81,35 @@ hosts="${MEMORY_GUARD_REMOTE_HOSTS:-}"
     -e "s/(^|[^A-Za-z0-9_-])ssh( +-[A-Za-z]( +[^ -][^ ]*)?)* +(root@)?($hosts) +'[^']*'/\1ssh REMOTE/g" \
     -e 's/(^|[^A-Za-z0-9_-])ssh( +-[A-Za-z]( +[^ -][^ ]*)?)* +(root@)?('"$hosts"') +"[^"]*"/\1ssh REMOTE/g' <<<"$text")"
 
+# Fast path: one grep per rule costs seconds in Git Bash, and most calls match no rule. All regexes that judge the
+# same text run in one grep (a newline between them means "or"), whatever their scope. Only "nothing matches, every
+# regex is valid" (exit 1 each) is an answer; anything else goes to decide(), which finds the rule or the broken line.
+nothing_matches() {
+    local line scope scopes="" all="" cmds="" locals="" nl=$'\n'
+    while IFS= read -r line; do
+        case "$line" in
+            ''|'#'*) continue ;;
+            '@cmd '*) line="${line#@cmd }"; scope="${line%% ;; *}"; line="${line#* ;; }"; cmds="$cmds$nl${line%% ;; *}" ;;
+            '@local '*) line="${line#@local }"; scope="${line%% ;; *}"; line="${line#* ;; }"; locals="$locals$nl${line%% ;; *}" ;;
+            '@'*) return 1 ;;
+            *) scope="${line%% ;; *}"; line="${line#* ;; }"; all="$all$nl${line%% ;; *}" ;;
+        esac
+        [ "$scope" = "." ] || scopes="$scopes$nl$scope"
+    done < "$rules"
+    # a scope only has to be valid here: its rule's regex is judged above for every project
+    if [ -n "$scopes" ]; then
+        grep -Eq -- "${scopes#"$nl"}" <<<"$cwd" 2>/dev/null
+        [ $? -le 1 ] || return 1
+    fi
+    none "$all" "$text" && none "$cmds" "$cmdtext" && none "$locals" "$localtext"
+}
+none() {   # none <newline + regexes> <text>: 0 when every regex is valid and none matches
+    [ -n "$1" ] || return 0
+    grep -Eq -- "${1#?}" <<<"$2" 2>/dev/null
+    [ $? -eq 1 ]
+}
+nothing_matches && exit 0
+
 decide() {   # decide <deny|ask>: 0 and the first matching rule's reason; 1 when none
     # matches; 2 and the file line number of a rule whose regex grep -E rejects
     local want="$1" line scope re dec reason target n=0 rc

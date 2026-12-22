@@ -125,6 +125,9 @@ run('push default branch', () => {
     commit(r.dir, 'x');
     expectRefused('agent push to origin/HEAD branch (develop) refused', git(r.dir, ['push', 'origin', 'HEAD:develop'], envAgent), /'develop' refused/);
     expectOk('agent push chore/x passes', git(r.dir, ['push', '-q', 'origin', 'chore/x'], envAgent));
+    // git hands the hook the URL instead of a remote name
+    expectRefused('agent push to a URL, default branch refused', git(r.dir, ['push', fwd(r.bare), 'HEAD:develop'], envAgent), /'develop' refused/);
+    expectOk('agent push to a URL, work branch passes', git(r.dir, ['push', '-q', fwd(r.bare), 'HEAD:chore/y'], envAgent));
 });
 
 // --- pre-merge-commit / pre-commit
@@ -190,6 +193,8 @@ run('pace', () => {
     expectOk('3 waiting, limit 0 (off): agent new branch passes', git(r.dir, ['branch', 'feat/new-zero'], { ...envAgent, GUARD_MAX_OPEN_BRANCHES: '0' }));
     expectOk('3 waiting, limit 4: agent new branch passes', git(r.dir, ['branch', 'feat/new-four'], { ...envAgent, GUARD_MAX_OPEN_BRANCHES: '4' }));
     expectOk('3 waiting: user new branch passes', git(r.dir, ['branch', 'feat/owner']));
+    // git sends an all-zero old value here too, although the branch exists
+    expectOk('3 waiting: agent branch -f on an existing branch passes', git(r.dir, ['branch', '-f', 'feat/owner', 'feat/1'], envAgent));
     expectOk('3 waiting: agent switch to existing branch passes', git(r.dir, ['switch', '-q', 'feat/1'], envAgent));
     gitOk(r.dir, ['switch', '-q', 'main'], envAgent);
     // the user merges feat/1 on the hosting site (merge commit, from another clone)

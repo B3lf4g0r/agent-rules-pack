@@ -19,6 +19,8 @@ gg_default_branch() {   # gg_default_branch [remote]: the branch <remote>/HEAD n
 gg_protected() {   # gg_protected <branch> [remote]
     case "$1" in main|master|production) return 0 ;; esac
     d="$(gg_default_branch "${2:-origin}")"
+    # a push to a URL, or to a remote whose HEAD was never fetched: origin's default branch counts
+    [ -n "$d" ] || d="$(gg_default_branch origin)"
     [ -n "$d" ] && [ "$1" = "$d" ]
 }
 

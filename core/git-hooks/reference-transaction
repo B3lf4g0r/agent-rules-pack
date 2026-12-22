@@ -17,6 +17,8 @@ if [ -n "${CLAUDECODE:-}" ] && [ "${1:-}" = prepared ] && [ -n "$updates" ]; the
             case "$ref" in refs/heads/*) ;; *) continue ;; esac
             gg_zero "$old" || continue
             gg_zero "$new" && continue
+            # a forced update of an existing branch (git branch -f) also has an all-zero old value
+            git rev-parse -q --verify "$ref" >/dev/null 2>&1 && continue
             gg_protected "${ref#refs/heads/}" && continue
             create="${ref#refs/heads/}"
         done <<EOF
