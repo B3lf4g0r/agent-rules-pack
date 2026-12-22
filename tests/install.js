@@ -80,13 +80,35 @@ try {
     fs.readFileSync(path.join(target, 'CLAUDE.md'), 'utf8') !== '# my own rules\n'
     && fs.readdirSync(target).some((f) => f.startsWith('CLAUDE.md.bak-')), out);
 
-  // 6. invalid settings.json is left alone
+  // 6. the pack's hooks written another way (no quotes, ~/, own arguments) are recognised, not added again
+  const own = JSON.parse(fs.readFileSync(path.join(PACK, 'settings-hooks.json'), 'utf8').split('<CLAUDE_DIR>').join(fwd(target)));
+  for (const h of Object.values(own.hooks).flat().flatMap((g) => g.hooks)) {
+    h.command = h.command.replace(/"/g, '').replace(/ prompt$/, ' prompt all');
+    if (/post-edit/.test(h.command)) h.command = 'node ~/.claude/hooks/post-edit.js';
+  }
+  own.hooks.Stop[0].hooks.push({ type: 'prompt', prompt: 'mine' });
+  const ownText = JSON.stringify(own, null, 2);
+  fs.writeFileSync(settingsFile, ownText);
+  out = install('');
+  check('hooks written another way are not added again', fs.readFileSync(settingsFile, 'utf8') === ownText
+    && /every hook is already there/.test(out), out);
+  check('own arguments kept and named', (out.match(/kept yours: /g) || []).length === 1
+    && /kept yours: php .*decision-lookup\.php prompt all/.test(out), out);
+
+  // the same script under another matcher does not count: memory-guard is wanted for commands and for edits
+  own.hooks.PreToolUse = own.hooks.PreToolUse.filter((g) => g.matcher !== 'Edit|Write|Skill');
+  fs.writeFileSync(settingsFile, JSON.stringify(own, null, 2));
+  out = install('');
+  check('a script missing under one matcher is added there', /adding 1 hook\(s\)/.test(out)
+    && /\+ PreToolUse \[Edit\|Write\|Skill\]: .*memory-guard\.sh/.test(out), out);
+
+  // 7. invalid settings.json is left alone
   fs.writeFileSync(settingsFile, '{ "hooks": {}, }');
   out = install('');
   check('invalid settings.json untouched', fs.readFileSync(settingsFile, 'utf8') === '{ "hooks": {}, }'
     && /not valid JSON/.test(out), out);
 
-  // 7. --with-wsl
+  // 8. --with-wsl
   out = install('', '--with-wsl');
   check('--with-wsl adds the WSL scripts, note and rules',
     fs.existsSync(path.join(target, 'ops', 'wsl-run.sh'))
