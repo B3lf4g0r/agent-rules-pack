@@ -185,7 +185,7 @@ copies in the projects' memory folders.
 | `memory-guard.sh` with `memory-guard-tools.rules` | PreToolUse (Edit, Write, Skill) | the same for file edits and skill calls, for example no edits to `settings.json` or to the guards themselves |
 | `ask-risky.sh` | PreToolUse (Bash, PowerShell) | asks before a command stops services, touches containers or runs as root in WSL |
 | `lang-gate.js` with `lang-drift.js` | PreToolUse (all) | when you write in Romanian, refuses a progress line or tool description in another language |
-| `stop-check.js` | Stop | sends the reply back once when it changed language, promised instead of naming a rule, claimed a result with no tool run, hid raw test output, or ignored something you said you did |
+| `stop-check.js` | Stop | sends the reply back once when it changed language, promised instead of naming a rule, claimed a result with no tool run, hid raw test output, ignored something you said you did, or asked you to run "the command above" instead of writing it there |
 | `decision-lookup.php` | UserPromptSubmit, Stop | shows the model the recorded decisions that match your prompt; holds back a question that a recorded decision already answers |
 | `resume-check.js` | UserPromptSubmit | after a long pause or with a very large context, suggests a handoff and a new session |
 | `post-compact.js` | SessionStart | after start, `/clear`, resume or compaction, shows the model the language rule and the project's `docs/STATUS.md` again |
@@ -198,7 +198,7 @@ copies in the projects' memory folders.
 from inside Claude Code, so make them yourself in an editor.
 
 **Language:** the language checks act only when you write in Romanian. Most of `stop-check.js` matches Romanian phrases
-too. In an English conversation, only its raw-test-output check works.
+too. In an English conversation, only its raw-test-output and "command above" checks work.
 
 ### memory-guard
 
@@ -351,7 +351,7 @@ all of them on Linux and Windows for every pull request (`.github/workflows/test
 | `node tests/git-identity.js` | `git-identity.sh` and its callers, with a fake `gh` and two accounts |
 | `node tests/secret-scan.js` | the secret scan, with and without gitleaks |
 | `node tests/after-merge.js` | `after-merge.sh`, with throwaway repos and a fake `gh` |
-| `node tests/stop-check-em-dash.js`, `stop-check-lang.js`, `stop-check-raw.js`, `stop-check-user-did.js` | `stop-check.js` |
+| `node tests/stop-check-command-pointer.js`, `stop-check-em-dash.js`, `stop-check-lang.js`, `stop-check-raw.js`, `stop-check-user-did.js` | `stop-check.js` |
 | `node tests/lang-gate-subagent.js` | `lang-gate.js` |
 | `node tests/decision-lookup.js` | `decision-lookup.php` |
 | `node tests/small-hooks.js` | `resume-check`, `post-compact`, `post-edit`, `branch-guard` |

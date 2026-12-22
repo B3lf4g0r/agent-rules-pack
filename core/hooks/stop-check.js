@@ -9,7 +9,8 @@
 //    it shows;
 //  - got a message in which the user reports something they did themselves ("am rulat sql-ul", "am făcut
 //    merge") and wrote no file in the turn;
-//  - ran a test or check and showed no raw output in a code block.
+//  - ran a test or check and showed no raw output in a code block;
+//  - asked the user to run "the command above" instead of writing the command there.
 // Heuristic by nature: it may flag a legitimate reply; stop_hook_active makes sure it never loops. Negated and
 // conditional forms ("n-am verificat", "ar trece") are not claims.
 'use strict';
@@ -168,6 +169,20 @@ const TEST_CMD = /(artisan\s+test\b|\bpest\b|phpunit|paratest|vitest|npm\s+(run\
 const ranTest = commands.find((c) => TEST_CMD.test(c));
 if (ranTest && !/```/.test(text)) {
     reasons.push(`raw output: this turn ran a test / check (${ranTest.slice(0, 80)}). Before any summary, show the exact command(s) and their unprocessed output (the out file or its decisive part verbatim, with the exit code) in a code block (memory note raw-test-output-first).`);
+}
+// A command the user has to run stands whole next to the ask, not as a pointer to somewhere higher up. Only the final
+// reply, one sentence at a time, and only with a verb addressed to the user: "the command above deleted 3 files" passes.
+// Known gap: a pointer in other words ("run the patch command") passes.
+const RUN_VERB = /(?<![\p{L}\p{N}_])(?<!(?<!\p{L})nu\s+(?:mai\s+)?)(?:rulezi|ruleaz[ăa]|rula[țt]i|dai|folose[șs]t[ie]|setezi|seteaz[ăa]|aplici|aplic[ăa]|execu[țt]i|execut[ăa]|repe[țt]i|repet[ăa]|lipe[șs]t[ie]|porne[șs]t[ie]|[îi]ncerci|[îi]ncearc[ăa]|run|use|paste|execute|apply|repeat)(?![\p{L}\p{N}_])/iu;
+const POINTER = new RegExp('(?<![\\p{L}\\p{N}_])(?:'
+    + '(?:comand[ăa]|comenzi(?:le|lor|i)?)(?:\\s+\\p{L}+){0,2}?\\s+(?:de\\s+(?:mai\\s+)?sus|(?:dat[ăe]|scris[ăe]|trimis[ăe]|de)\\s+(?:mai\\s+)?(?:devreme|[îi]nainte)|anterioar[ăe]|din\\s+mesajul\\s+(?:anterior|precedent|trecut)|de\\s+la\\s+(?:punctul|pasul)\\s+\\d+)'
+    + '|commands?\\s+(?:(?:shown|given|listed)\\s+)?(?:above|earlier)|above\\s+commands?|commands?\\s+from\\s+(?:above|earlier|(?:my|the)\\s+(?:last|previous|earlier)\\s+message)'
+    + ')(?![\\p{L}\\p{N}_])', 'iu');
+const pointer = (lam || lines[lines.length - 1] || '')
+    .replace(/```[\s\S]*?```/g, '\n').replace(/^\s*>.*$/gm, ' ').replace(/`[^`\n]*`|"[^"\n]*"|„[^”\n]*”/g, ' ')
+    .split(/(?<=[.!?])\s+|\n+/).find((s) => RUN_VERB.test(s) && POINTER.test(s));
+if (pointer) {
+    reasons.push(`command pointer: "${pointer.replace(/\s+/g, ' ').trim().slice(0, 120)}" sends the user to look for a command written elsewhere. Write the command whole, in a code block, next to that sentence, even when it already stands higher up or in an earlier message.`);
 }
 if (reasons.length) process.stdout.write(JSON.stringify({ decision: 'block', reason: 'stop-check:\n- ' + reasons.join('\n- ') }) + '\n');
 process.exit(0);
