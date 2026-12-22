@@ -120,7 +120,8 @@ if (userWritesRomanian(entries)) {
     }
 }
 const plain = text.replace(/```[\s\S]*?```/g, ' ').replace(/`[^`]*`/g, ' ').replace(/"[^"\n]*"/g, ' ').replace(/„[^”\n]*”/g, ' ');
-if (/\b(de acum [îi]nainte|promit|[îi]mi pare r[ăa]u|[îi]mi cer scuze|scuz[ăa]-m[ăa])\b/i.test(plain)) {
+// letter lookarounds, not `\b`: it does not count "ă" or "î" as a letter, so "funcționează" and "îmi" never matched
+if (/(?<![\p{L}\p{N}_])(de acum [îi]nainte|promit|[îi]mi pare r[ăa]u|[îi]mi cer scuze|scuz[ăa]-m[ăa])(?![\p{L}\p{N}_])/iu.test(plain)) {
     reasons.push('promise/apology: replace it with the concrete rule or mechanism (saved/added in this turn) - no promises, no apologies.');
 }
 // a claim: negated "verificat" and conditional "trece / funcționează" are not claims
@@ -128,7 +129,7 @@ const claimText = plain
     .replace(/\b(nu|n-)\s*am\s+(mai\s+)?verificat\b/gi, ' ')
     .replace(/\b(ar|va|vor|o\s+s[ăa]|s[ăa]|dac[ăa]|c[âa]nd)\s+(mai\s+)?(trec|trece|treac[ăa]|func[țt]ion[a-zăâîșț]*)/gi, ' ')
     .replace(/func[țt]ioneaz[ăa]\s+(doar|numai)\s+(dac[ăa]|c[âa]nd)/gi, ' ');
-if (recent.length === 0 && /\b(trec|trece|func[țt]ioneaz[ăa]|am verificat|nu am scris|n-am scris|toate (testele )?trec)\b/i.test(claimText)) {
+if (recent.length === 0 && /(?<![\p{L}\p{N}_])(trec|trece|func[țt]ioneaz[ăa]|am verificat|nu am scris|n-am scris|toate (testele )?trec)(?![\p{L}\p{N}_])/iu.test(claimText)) {
     reasons.push('claim without evidence: this reply states a result but no tool ran in this turn or the two before it. Check it now (and quote the output) or say it is unverified.');
 }
 // a denial of what the session's own tool calls show
