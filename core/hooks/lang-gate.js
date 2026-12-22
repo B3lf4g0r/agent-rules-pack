@@ -12,7 +12,7 @@
 const fs = require('fs');
 const path = require('path');
 const { readInput } = require('./lib-state');
-const { RO_USER, drift, readTranscript } = require('./lang-drift');
+const { RO_USER, NOT_TYPED, drift, readTranscript } = require('./lang-drift');
 
 // LANG_GATE_STATE_DIR: the tests' own folder, so they never touch the real counter or session state.
 // The counter is read and written by every call, so calls made at the same moment can lose a count: a rough gauge.
@@ -84,7 +84,8 @@ function check(entries, recent, toolUseId) {
     let lastTyped = -1;
     entries.forEach((o, i) => {
         const t = typedText(o);
-        if (t !== null) { lastTyped = i; recent = [...recent, t].slice(-5); }
+        // a "!" command starts a turn, but says nothing about the user's language
+        if (t !== null) { lastTyped = i; if (!NOT_TYPED.test(t)) recent = [...recent, t].slice(-5); }
     });
     const romanian = recent.some(t => RO_USER.test(t));
     const drifted = [];
@@ -125,7 +126,7 @@ function main() {
     if (!state) {
         // first call of this session: start at the current end, judge nothing written before
         const all = readTranscript(transcript);
-        const recent = all.map(typedText).filter(t => t !== null).slice(-5);
+        const recent = all.map(typedText).filter(t => t !== null && !NOT_TYPED.test(t)).slice(-5);
         let size = 0;
         try { size = fs.statSync(transcript).size; } catch (e) { /* no transcript */ }
         state = { offset: size, recent };

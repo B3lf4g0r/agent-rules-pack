@@ -32,15 +32,21 @@ const RO_REPLY = 'Am aplicat modificarea în fișierul de configurare și am rul
 const EN_LINE = 'Now I\'ll read the config file and check which of the rules match the template.';
 const ES_LINE = 'Ahora reviso los archivos y después corro las pruebas del proyecto.';
 
+// a "!" command: two entries, neither typed as a message by the user
+const BANG = ['<bash-input>node build.js</bash-input>', '<bash-stdout>Done. Restart the app.</bash-stdout><bash-stderr></bash-stderr>'];
+const NOTICE = '<task-notification>\n<status>completed</status>\n</task-notification>';
+const INTERRUPT = '[Request interrupted by user]';
+
 let n = 0;
 const tool = (id) => ({ type: 'tool_use', id, name: 'Read', input: { file_path: 'C:/x.md' } });
 const result = (id) => ({ type: 'user', message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: id, content: 'ok' }] } });
 const asst = (content, extra = {}) => ({ type: 'assistant', ...extra, message: { role: 'assistant', content } });
 // steps: [{ text } | { updates } | { thinking }] → one entry each, every one followed by a tool call and its result;
 // `final` is the last reply (text), also sent as last_assistant_message
-function run(steps, final, extra = {}) {
+// `before`: contents stored as user messages after the Romanian one, before the turn's first reply
+function run(steps, final, extra = {}, before = []) {
     const file = path.join(work, `t${++n}.jsonl`);
-    const lines = [{ type: 'user', message: { role: 'user', content: RO_USER } }];
+    const lines = [RO_USER, ...before].map((content) => ({ type: 'user', message: { role: 'user', content } }));
     steps.forEach((s, i) => {
         const id = `toolu_${i}`;
         if (s.text) lines.push(asst([{ type: 'text', text: s.text }]));
@@ -70,6 +76,12 @@ const cases = [
     ['English in code only, Romanian reply', () => run([{ text: RO_LINE + ' `' + EN_LINE + '`' }], RO_REPLY), 'pass'],
     // after a block the model writes one Romanian line; stop_hook_active checks only that reply, so nothing loops
     ['rewrite after a block (stop_hook_active)', () => run([{ updates: EN_LINE }], 'Rândul de progres de mai sus a ieșit în engleză.', { stop_hook_active: true }), 'pass'],
+    // entries the user did not type must not push the Romanian message out of the five that are looked at
+    ['English reply after three "!" commands', () => run([], EN_LINE, {}, [...BANG, ...BANG, ...BANG]), 'block: language:'],
+    ['Romanian reply after three "!" commands', () => run([], RO_REPLY, {}, [...BANG, ...BANG, ...BANG]), 'pass'],
+    ['English reply after five notifications', () => run([], EN_LINE, {}, Array(5).fill(NOTICE)), 'block: language:'],
+    ['English reply after five interrupts', () => run([], EN_LINE, {}, Array(5).fill(INTERRUPT)), 'block: language:'],
+    ['English reply, user now writes English', () => run([], EN_LINE, {}, Array(5).fill('please run the build')), 'pass'],
 ];
 
 let fail = 0;
