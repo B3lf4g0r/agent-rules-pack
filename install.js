@@ -10,7 +10,8 @@
 //   node install.js --no-git        do not offer to set git's core.hooksPath
 //
 // A replaced file is first saved as <file>.bak-<time>. settings.json is merged, never replaced:
-// a hook whose command is already there is skipped, the rest is added, the old file is backed up.
+// a hook whose script (hooks/<file>) already runs for the same event and matcher is skipped, however its
+// command is written; the rest is added, the old file is backed up.
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
@@ -100,6 +101,13 @@ function has(cmd, argv) {
   return !r.error && r.status === 0;
 }
 
+// The pack script a hook runs and its arguments, whatever the quotes or path form; else the exact command.
+function hookScript(h) {
+  const m = /[\\/]hooks[\\/]([\w.-]+\.(?:sh|js|php))(?:["']|(?=\s)|$)(.*)$/.exec(h.command || '');
+  return m ? { key: `hooks/${m[1]}`, args: m[2].trim() } : { key: h.command, args: '' };
+}
+const matcherOf = (g) => g.matcher || '*';
+
 function mergeSettings() {
   const file = path.join(T, 'settings.json');
   let settings = {};
@@ -119,15 +127,20 @@ function mergeSettings() {
   const skipped = [];
   for (const [event, groups] of Object.entries(wanted)) {
     const cur = (settings.hooks[event] = settings.hooks[event] || []);
-    const known = new Set(cur.flatMap((g) => (g.hooks || []).map((h) => h.command)));
     for (const g of groups) {
+      const known = cur.filter((x) => matcherOf(x) === matcherOf(g)).flatMap((x) => x.hooks || []);
       const fresh = g.hooks.filter((h) => {
-        if (known.has(h.command)) return false;
+        const want = hookScript(h);
+        const yours = known.filter((k) => hookScript(k).key === want.key);
+        if (yours.length) {
+          if (!yours.some((k) => hookScript(k).args === want.args)) log(`kept yours: ${yours[0].command}`);
+          return false;
+        }
         if (!php && /^php /.test(h.command)) { skipped.push(`${event}: ${h.command} (php not found)`); return false; }
         return true;
       });
       if (!fresh.length) continue;
-      let target = cur.find((x) => (x.matcher || '') === (g.matcher || ''));
+      let target = cur.find((x) => matcherOf(x) === matcherOf(g));
       if (!target) { target = g.matcher ? { matcher: g.matcher, hooks: [] } : { hooks: [] }; cur.push(target); }
       target.hooks = target.hooks || [];
       for (const h of fresh) { target.hooks.push(h); added.push(`${event}${g.matcher ? ` [${g.matcher}]` : ''}: ${h.command}`); }

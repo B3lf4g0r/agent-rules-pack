@@ -34,8 +34,10 @@ The installer:
 - asks before replacing any file that exists and differs, and keeps a `.bak-<time>` copy of what it replaces;
 - keeps your own `CLAUDE.md` if you say no, and puts the pack's next to it as `CLAUDE.pack.md` (add the line
   `@CLAUDE.pack.md` to your `CLAUDE.md` to load it);
-- merges the hooks of `settings-hooks.json` into `~/.claude/settings.json`: a hook whose command is already there is
-  skipped, the old file is kept as `settings.json.bak-<time>`; it stops if your `settings.json` is not valid JSON;
+- merges the hooks of `settings-hooks.json` into `~/.claude/settings.json`: a hook whose script
+  (`hooks/<file>`) already runs for the same event and matcher is skipped, however you wrote its command, and your
+  own arguments stay (`kept yours: ...`); the old file is kept as `settings.json.bak-<time>`; it stops if your
+  `settings.json` is not valid JSON;
 - asks before setting git's global `core.hooksPath` to `~/.claude/git-hooks` (this replaces any value you have, and
   per-repo `.git/hooks` no longer run by themselves; see "Git hooks" below for which ones the pack still calls).
 
@@ -190,6 +192,7 @@ node tests/decision-lookup.js
 node tests/redact.js
 node tests/fit-audit.js      # fit-audit scripts and extract-history.js on small fixtures
 node tests/after-merge.js    # after-merge.sh against throwaway repos and a fake gh
+node tests/install.js        # install.js in a throwaway folder with a throwaway git config
 node optional/perf/tool-times.js --self-test
 ```
 
