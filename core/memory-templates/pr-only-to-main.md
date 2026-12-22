@@ -9,7 +9,7 @@ metadata:
 
 1. Work on a branch, commit there, push the branch (`git push -u origin <branch>`).
 2. Open the PR with `gh pr create` without `--base`, so it targets the default branch, and say it is ready, with its link. Never stack a PR on another work branch: when it is merged, it lands in that branch, not in main. Two dependent changes are two PRs to main, the second opened after the first is merged. A human merges it; `gh pr merge` is denied to me.
-3. When the user says it is merged: `git fetch --prune origin` and check it on the remote (memory note verify-merge-before-branch-delete), then `git switch <main>`, `git pull --ff-only`, `git branch -d <branch>`, and delete the branch on origin (`git push origin --delete <branch>`) without asking in chat: memory-guard's own prompt is the confirmation.
+3. When the user says it is merged: the `after-merge` skill (`~/.claude/ops/after-merge.sh`) checks the PR on GitHub, fast-forwards its base branch and deletes the local branch only when nothing is lost (memory note verify-merge-before-branch-delete). Branches on origin are not deleted from here; GitHub's **Automatically delete head branches** setting removes them, and until then a squash-merged one counts toward the pace limit below.
 4. A deploy or release runs from what the remote's protected branch holds after the merge, never from a local merge.
 
 **Never:** a merge into a protected branch in the terminal (`--no-ff` or not), a commit on it, a push to it, a non-ff `git pull` on it. Keep a work branch current by merging the protected branch *into* the work branch.

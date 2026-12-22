@@ -143,6 +143,8 @@ the two-week age rule), `/audit-task`, `/docs-sync`.
 
 ### Skills (`core/skills/`)
 
+`after-merge` (when you say a pull request is merged: checks it on GitHub with `gh`, fast-forwards its base branch,
+deletes the local work branch only when nothing is lost, never a remote branch; needs `ops/after-merge.sh`),
 `brain` (a planning model splits a big job across subagents; it uses `model: fable`, change that line if you do not
 have that model), `blast-radius`, `create-verification-skill`, `deliver`, `how`, `interrogate`, `recall` (searches
 old sessions; needs `ops/recall.js` and `ops/redact.js`), `review-lenses` (built on ECC,
@@ -187,6 +189,7 @@ node tests/lang-gate-subagent.js
 node tests/decision-lookup.js
 node tests/redact.js
 node tests/fit-audit.js      # fit-audit scripts and extract-history.js on small fixtures
+node tests/after-merge.js    # after-merge.sh against throwaway repos and a fake gh
 node optional/perf/tool-times.js --self-test
 ```
 
