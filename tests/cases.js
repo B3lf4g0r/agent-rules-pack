@@ -291,6 +291,9 @@ function cases({ fx, fxWin, fxMnt }) {
     hit('ghClaude', 'gh pr -R owner/repo comment 5 --body "See CLAUDE.md"', { note: '-R after the command group' }),
     miss('ghClaude', `${ident} gh /c/work/app pr create --title "Fix login" --body "Fixes the redirect"`),
     miss('ghClaude', 'gh pr create --title "Fix login" --body "Fixes the redirect"'),
+    hit('ghClaude', `bash ${fx}/pr-text.sh`, { note: 'script content: gh pr create with the name in the body' }),
+    hit('ghClaude', 'gh pr create --title "Fix login" --body "The \\"new\\" CLAUDE.md"', { note: 'escaped quotes before the name' }),
+    miss('ghClaude', 'gh pr create --title "Fix login" --body "Fixes the redirect"', { desc: 'Opens the PR for the CLAUDE.md change', note: 'the name only in the description' }),
     miss('ghClaude', 'gh pr view 12 --json body'),
     miss('ghClaude', 'gh issue list --search claude'),
 

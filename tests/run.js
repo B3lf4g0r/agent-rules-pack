@@ -148,7 +148,7 @@ function runHook(c) {
     permission_mode: 'default',
     hook_event_name: 'PreToolUse',
     tool_name: c.tool,
-    tool_input: { command: c.cmd, description: 'guard case' },
+    tool_input: { command: c.cmd, description: c.desc || 'guard case' },
     tool_use_id: `toolu_guard_${c.id}`,
   });
   // example-host stands for a remote machine whose services are its own (the @local rules' exception)
