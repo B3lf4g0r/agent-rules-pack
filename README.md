@@ -223,6 +223,7 @@ node optional/perf/tool-times.js --self-test
 
 They test the files in this folder, in throwaway folders; they never touch your `~/.claude` or git config.
 On Windows they look for Git Bash; elsewhere set `GUARD_BASH` if `bash` is not the one you want.
+GitHub runs all of them on Linux and Windows for every pull request (`.github/workflows/tests.yml`).
 
 When you add a guard rule, add a case for it in `tests/cases.js` under the rule's key: `run.js` fails a rule
 without a case.
