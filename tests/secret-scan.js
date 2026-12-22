@@ -128,6 +128,7 @@ const CASES = [
     { name: 'Laravel APP_KEY in a config file', files: { 'config/x.php': `${K.appKey}\n` }, expect: 'block', file: 'config/x.php', line: 1, kind: 'Laravel APP_KEY', builtinAlways: true, note: 'gitleaks 8.30.1 has no rule for it' },
     { name: '.env committed', files: { '.env': 'APP_NAME=x\n' }, expect: 'block', envFile: '.env' },
     { name: '.env.production committed', files: { 'web/.env.production': 'A=1\n' }, expect: 'block', envFile: 'web/.env.production' },
+    { name: '.env in a folder with non-ASCII letters', files: { 'știri/.env': 'A=1\n' }, expect: 'block', envFile: 'știri/.env' },
     { name: '.env.example / .testing / .dist / .sample pass', files: { '.env.example': 'APP_KEY=\n', '.env.testing': 'DB_DATABASE=t\n', '.env.dist': 'A=\n', 'web/.env.sample': 'B=\n' }, expect: 'pass' },
     { name: 'false positive marked gitleaks:allow', files: { 't.js': `const fake = '${K.ghp}'; // gitleaks:allow\n` }, expect: 'pass' },
     { name: 'sk- and AIza in prose', files: { 'README.md': 'Use sk-learn and the AIza prefix docs.\n' }, expect: 'pass' },
