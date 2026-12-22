@@ -102,6 +102,27 @@ try {
   check('a script missing under one matcher is added there', /adding 1 hook\(s\)/.test(out)
     && /\+ PreToolUse \[Edit\|Write\|Skill\]: .*memory-guard\.sh/.test(out), out);
 
+  // a hook of yours without the pack's onFailure: named in a dry run, changed only after a yes
+  const guard = () => JSON.parse(fs.readFileSync(settingsFile, 'utf8')).hooks.PreToolUse
+    .find((g) => g.matcher === 'Bash|PowerShell').hooks.find((h) => /memory-guard/.test(h.command));
+  const weak = JSON.parse(fs.readFileSync(settingsFile, 'utf8'));
+  delete weak.hooks.PreToolUse.find((g) => g.matcher === 'Bash|PowerShell').hooks.find((h) => /memory-guard/.test(h.command)).onFailure;
+  fs.writeFileSync(settingsFile, JSON.stringify(weak, null, 2));
+  out = install('', '--dry-run');
+  check('missing onFailure named in a dry run', /would ask: .*memory-guard\.sh has onFailure not set; the pack uses onFailure block/.test(out) && !guard().onFailure, out);
+  out = install('n\n');
+  check('missing onFailure kept after a no', !guard().onFailure, out);
+  out = install('y\n');
+  check('missing onFailure set after a yes', guard().onFailure === 'block' && /1 hook\(s\) changed/.test(out), out);
+
+  // git cannot write its config (a lock left behind): no success message
+  fs.writeFileSync(gitcfg, '');
+  fs.writeFileSync(`${gitcfg}.lock`, '');
+  out = install('y\n');
+  fs.unlinkSync(`${gitcfg}.lock`);
+  check('failed git config is reported', /core\.hooksPath NOT set/.test(out) && !/core\.hooksPath set/.test(out), out);
+  install('y\n');
+
   // 7. invalid settings.json is left alone
   fs.writeFileSync(settingsFile, '{ "hooks": {}, }');
   out = install('');
