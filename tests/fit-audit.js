@@ -53,6 +53,8 @@ try {
   const lines = [
     { type: 'user', sessionId: 's1', timestamp: '2026-01-05T10:00:00Z', message: { role: 'user', content: 'mail the report to someone@example.org please' } },
     { type: 'assistant', sessionId: 's1', timestamp: '2026-01-05T10:00:05Z', message: { id: 'm1', model: 'test-model', role: 'assistant', usage: { input_tokens: 3, output_tokens: 2 }, content: [{ type: 'tool_use', name: 'Skill', input: { skill: 'fit-audit' } }] } },
+    ...['DB_PASSWORD=hunterdoi php artisan migrate', 'export DB_PASSWORD=hunterdoi', "$env:DB_PASSWORD='hunterdoi'; php artisan migrate", 'mysql -phunterdoi shop']
+      .map((command, i) => ({ type: 'assistant', sessionId: 's1', timestamp: '2026-01-05T10:01:00Z', message: { id: `c${i}`, role: 'assistant', content: [{ type: 'tool_use', name: 'Bash', input: { command } }] } })),
   ];
   w(path.join(projects, 'proj-a', 's1.jsonl'), lines.map((l) => JSON.stringify(l)).join('\n') + '\n');
   const hist = path.join(tmp, 'history');
@@ -63,6 +65,8 @@ try {
   const pa = summary.projects['proj-a'] || {};
   check('extract-history.js: exit 0, one prompt, skill counted', r.status === 0 && pa.userPrompts === 1 && pa.sessions === 1 && JSON.stringify(pa.skills) === '[["fit-audit",1]]', r.stdout + r.stderr + JSON.stringify(pa));
   check('extract-history.js: e-mail address hidden in the prompt extract', prompts.includes('[hidden]') && !prompts.includes('someone@example.org'), prompts);
+  const written = ['summary.json', 'summary.md'].map((f) => fs.readFileSync(path.join(hist, f), 'utf8')).join('\n');
+  check('extract-history.js: a password in a command is not written', !written.includes('hunterdoi') && written.includes('php artisan'), JSON.stringify(pa.bashHeads));
 } finally {
   fs.rmSync(tmp, { recursive: true, force: true });
 }
