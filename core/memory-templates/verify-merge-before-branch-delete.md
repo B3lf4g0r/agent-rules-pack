@@ -11,4 +11,4 @@ If `git branch -d` warns "deleting branch … that has been merged to refs/remot
 
 **Why:** a merge the user started may not have gone through (the PR is still open); a cleanup run on that claim deletes the branch while its work is not on main.
 
-**How to apply:** split the cleanup: first the fetch + merge check as its own command, read the result, then switch, fast-forward and delete. Never chain `branch -d` after a fetch in the same command.
+**How to apply:** use the `after-merge` skill: its script checks the PR's state on GitHub before it changes anything, and deletes a branch only when its tip is the PR's final commit. By hand (no `gh`, a repo off GitHub), split the cleanup: first the fetch + merge check as its own command, read the result, then switch, fast-forward and delete. Never chain `branch -d` after a fetch in the same command.
