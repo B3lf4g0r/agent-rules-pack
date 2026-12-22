@@ -200,6 +200,7 @@ not only the run itself. It reads Claude Code's transcript format, which can cha
 ```
 node tests/run.js            # memory-guard rules: every rule has cases (slow: several minutes)
 node tests/failclosed.js     # memory-guard blocks when its rules are missing or broken
+node tests/ask-risky.js      # ask-risky.sh: services, containers, root in WSL
 node tests/git-guard.js      # git hooks
 node tests/secret-scan.js    # secret scan, with and without gitleaks
 node tests/stop-check-em-dash.js; node tests/stop-check-lang.js; node tests/stop-check-raw.js; node tests/stop-check-user-did.js
