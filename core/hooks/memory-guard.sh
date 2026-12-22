@@ -86,7 +86,7 @@ hosts="${MEMORY_GUARD_REMOTE_HOSTS:-}"
 # regex is valid" (exit 1 each) is an answer; anything else goes to decide(), which finds the rule or the broken line.
 nothing_matches() {
     local line scope scopes="" all="" cmds="" locals="" nl=$'\n'
-    while IFS= read -r line; do
+    while IFS= read -r line || [ -n "$line" ]; do   # the last line may have no newline
         case "$line" in
             ''|'#'*) continue ;;
             '@cmd '*) line="${line#@cmd }"; scope="${line%% ;; *}"; line="${line#* ;; }"; cmds="$cmds$nl${line%% ;; *}" ;;
@@ -113,7 +113,7 @@ nothing_matches && exit 0
 decide() {   # decide <deny|ask>: 0 and the first matching rule's reason; 1 when none
     # matches; 2 and the file line number of a rule whose regex grep -E rejects
     local want="$1" line scope re dec reason target n=0 rc
-    while IFS= read -r line; do
+    while IFS= read -r line || [ -n "$line" ]; do
         n=$((n + 1))
         case "$line" in ''|'#'*) continue ;; esac
         # "@cmd " rules judge the command only, not the scripts it runs; "@local " rules, the text without

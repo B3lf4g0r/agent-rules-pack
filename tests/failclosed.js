@@ -62,6 +62,7 @@ const CASES = [
   { name: 'invalid tools regex (Edit asks)', tool: 'Edit', file: 'a.txt', rules: '', tools: rules(TOOLS_BAD), expect: 'ask', has: 'line 2 of' },
   { name: 'valid rules, no match', tool: 'Bash', cmd: 'ls -la', rules: rules(OK_DENY, OK_ASK), tools: '', expect: 'pass' },
   { name: 'invalid regex among valid ones, no match', tool: 'Bash', cmd: 'ls', rules: rules(OK_DENY, BAD_RE, '. ;; baz)?qux ;; deny ;; closes nothing', OK_ASK), tools: '', expect: 'deny', has: 'line 3 of' },
+  { name: 'last rule without a final newline', tool: 'Bash', cmd: 'rm -rf x', rules: rules(OK_DENY).trimEnd(), tools: '', expect: 'deny', has: 'no rm -rf here' },
   { name: 'rule of another project does not apply', tool: 'Bash', cmd: 'rm -rf x', rules: rules('no-such-project ;; rm ;; deny ;; other project'), tools: '', expect: 'pass' },
   { name: '@cmd rule does not judge the description', tool: 'Bash', cmd: 'ls', rules: rules('@cmd . ;; failclosed ;; deny ;; description judged'), tools: '', expect: 'pass' },
   { name: 'valid ask match, quotes and backslash in reason', tool: 'Bash', cmd: 'git push', rules: rules(OK_DENY, OK_ASK), tools: '', expect: 'ask', has: 'a push "needs" a\\b yes' },
