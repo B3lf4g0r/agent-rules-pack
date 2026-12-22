@@ -38,6 +38,9 @@ const TEXT = {
 };
 
 let n = 0;
+const user = (content) => ({ type: 'user', message: { role: 'user', content } });
+// three "!" commands: two entries each, stored as user messages
+const BANGS = Array(3).fill([user('<bash-input>node build.js</bash-input>'), user('<bash-stdout>Done. Restart the app.</bash-stdout><bash-stderr></bash-stderr>')]).flat();
 const jsonl = (lines) => lines.map((l) => JSON.stringify(l)).join('\n') + '\n';
 function run(input) {
     const p = spawnSync(process.execPath, [hook], { input: JSON.stringify(input), encoding: 'utf8', env });
@@ -48,16 +51,17 @@ function run(input) {
 }
 // `updates`: a progress line stored as a thinking block shown as an "updates" line (thinkingDisplay), in its own entry
 // `extra`: fields of the second call's input (agent_id, tool_name, tool_input)
-function scenario({ text = '', thinking = '', updates = '' }, extra = {}) {
+// `before`: entries already in the transcript at the first call; `late`: entries added between the two calls
+function scenario({ text = '', thinking = '', updates = '', before = [], late = [] }, extra = {}) {
     const file = path.join(work, `t${++n}.jsonl`);
     const base = { session_id: `s${n}`, transcript_path: file, cwd: work, hook_event_name: 'PreToolUse', tool_name: 'Read', tool_input: { file_path: 'C:/x.md' } };
-    fs.writeFileSync(file, jsonl([{ type: 'user', message: { role: 'user', content: RO_USER } }]));
+    fs.writeFileSync(file, jsonl([user(RO_USER), ...before]));
     run({ ...base, tool_use_id: 'toolu_0' });
     const content = [];
     if (thinking) content.push({ type: 'thinking', thinking });
     if (text) content.push({ type: 'text', text });
     content.push({ type: 'tool_use', id: 'toolu_1', name: 'Agent', input: { description: 'Redactează paginile', prompt: 'x' } });
-    const lines = [];
+    const lines = [...late];
     if (updates) lines.push({ type: 'assistant', thinkingDisplay: 'updates', message: { role: 'assistant', content: [{ type: 'thinking', thinking: updates }] } });
     lines.push({ type: 'assistant', message: { role: 'assistant', content } });
     fs.appendFileSync(file, jsonl(lines));
@@ -74,6 +78,12 @@ cases.push(['main, English thinking (normal)', () => scenario({ text: TEXT.Roman
 // a thinking block shown as an "updates" line is a progress line: English is drift there
 cases.push(['main, English "updates" line', () => scenario({ updates: TEXT.English }), 'deny']);
 cases.push(['main, Romanian "updates" line', () => scenario({ updates: TEXT.Romanian }), 'allow']);
+// "!" commands do not hide that the user writes Romanian, whether they came before the first call or between calls
+cases.push(['main, English line, "!" before', () => scenario({ text: TEXT.English, before: BANGS }), 'deny']);
+cases.push(['main, English line, "!" between calls', () => scenario({ text: TEXT.English, late: BANGS }), 'deny']);
+cases.push(['main, Romanian line after "!"', () => scenario({ text: TEXT.Romanian, late: BANGS }), 'allow']);
+// a "!" still starts a new turn: the reply before it was judged by stop-check.js and is not judged again
+cases.push(['main, English reply before a "!"', () => scenario({ text: TEXT.Romanian, late: [{ type: 'assistant', message: { role: 'assistant', content: [{ type: 'text', text: TEXT.English }] } }, ...BANGS] }), 'allow']);
 // 2. subagent: the main transcript's line is not the agent's; its own English is normal
 for (const lang of ['English', 'Spanish', 'Romanian']) cases.push([`subagent, main line in ${lang}`, () => scenario({ text: TEXT[lang] }, agent), 'allow']);
 cases.push(['subagent, English tool description', () => scenario({ text: TEXT.Romanian }, { ...agent, tool_name: 'Bash', tool_input: { command: 'ls', description: 'List the files in the proposed folder' } }), 'allow']);

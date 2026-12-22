@@ -8,6 +8,10 @@
 // type without them). Not "de", "la", "a", "o", "e": they are Spanish / English / Italian words too.
 const RO_USER = /[ăâîșțşţ]|\b(și|si|să|sa|că|ca|nu|este|ce|pentru|asta|acum|care|hai|da|sau|mai|cum|daca|dacă|iar|aici|poti|poți|vezi|dupa|după|inca|încă|cat|cât|fara|fără|trebuie|merge|facem|treci|trecem|continua|continuă|bine|deja|ok)\b/i;
 
+// Stored as user messages, but not the user's words: command echoes, "!" commands and their output, background-task
+// notices, interrupts, reminders.
+const NOT_TYPED = /^\s*(?:<(?:command-|local-command|system-reminder|bash-(?:input|stdout|stderr)>|task-notification)|\[Request interrupted)/;
+
 // whole words only: a letter may not stand right before or after (works for accented letters, unlike `\b`)
 const words = list => new RegExp(`(?<![\\p{L}])(${list})(?![\\p{L}])`, 'giu');
 
@@ -84,7 +88,7 @@ function userWritesRomanian(entries) {
         let t = null;
         if (typeof c === 'string') t = c;
         else if (Array.isArray(c) && !c.some(b => b.type === 'tool_result')) t = c.filter(b => b.type === 'text').map(b => b.text).join('\n');
-        if (t === null || /^\s*<(command-|local-command|system-reminder)/.test(t)) continue;
+        if (t === null || NOT_TYPED.test(t)) continue;
         seen++;
         if (RO_USER.test(t.replace(/<pasted_content[\s\S]*?<\/pasted_content[^>]*>/g, ' '))) return true;
     }
@@ -99,4 +103,4 @@ function readTranscript(path) {
     } catch (e) { return []; }
 }
 
-module.exports = { RO_USER, drift, prose, lastUserText, userWritesRomanian, readTranscript };
+module.exports = { RO_USER, NOT_TYPED, drift, prose, lastUserText, userWritesRomanian, readTranscript };
