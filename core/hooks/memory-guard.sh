@@ -46,14 +46,20 @@ cwdp="$(topath "$cwd")"
 # An input whose command cannot be extracted is judged whole.
 cmdtext="$(grep -Eo '"command"[[:space:]]*:[[:space:]]*"([^"\\]|\\.)*"' <<<"$in" | head -n 1)"
 [ -n "$cmdtext" ] || cmdtext="$in"
+# Script paths written from the home folder (~/, $HOME/, ${HOME}/, "$HOME"/) read as the path they name.
+pathtext="${cmdtext//\\\"\$HOME\\\"\//$HOME/}"
+pathtext="${pathtext//\\\"\$\{HOME\}\\\"\//$HOME/}"
+pathtext="${pathtext//\$\{HOME\}\//$HOME/}"
+pathtext="${pathtext//\$HOME\//$HOME/}"
+pathtext="${pathtext//\~\//$HOME/}"
 # A script is judged only when the command runs it: bash / sh / source / . <path>, ./x.sh, an absolute path at the
 # head of a command (also after nohup / exec / time / xargs / timeout N), or every script named when the command
 # pipes into bash / sh. A script that is only read (cat, grep, sed -n, diff, shellcheck, git diff) stays unjudged.
 runs_scripts() {
-    grep -Eo '(^|[^A-Za-z0-9_.-])(bash|sh|source|\.)( +-[a-zA-Z]+)* +(\\"|'"'"')?[^ "'"'"';&|<>()-][^ "'"'"';&|<>()]*\.sh\b' <<<"$cmdtext"
-    grep -Eo '("command"[[:space:]]*:[[:space:]]*"|[;&|(]|\\n|(^|[^a-z-])(nohup|exec|time|xargs|timeout +[0-9]+[smh]?)) *(\\"|'"'"')?(\./|/|[A-Za-z]:)[^ "'"'"';&|<>()]*\.sh\b' <<<"$cmdtext"
-    if grep -Eq '\| *(bash|sh)( +-[a-zA-Z]+)* *($|[;&|)"\\])' <<<"$cmdtext"; then
-        grep -Eo '((/mnt)?/[a-z]/|[A-Za-z]:(/|\\\\))[^" ]+\.sh\b' <<<"$cmdtext"
+    grep -Eo '(^|[^A-Za-z0-9_.-])(bash|sh|source|\.)( +-[a-zA-Z]+)* +(\\"|'"'"')?[^ "'"'"';&|<>()-][^ "'"'"';&|<>()]*\.sh\b' <<<"$pathtext"
+    grep -Eo '("command"[[:space:]]*:[[:space:]]*"|[;&|(]|\\n|(^|[^a-z-])(nohup|exec|time|xargs|timeout +[0-9]+[smh]?)) *(\\"|'"'"')?(\./|/|[A-Za-z]:)[^ "'"'"';&|<>()]*\.sh\b' <<<"$pathtext"
+    if grep -Eq '\| *(bash|sh)( +-[a-zA-Z]+)* *($|[;&|)"\\])' <<<"$pathtext"; then
+        grep -Eo '(/|[A-Za-z]:(/|\\\\))[^" ]+\.sh\b' <<<"$pathtext"
     fi
 }
 [ "$rules" = "$HOME/.claude/hooks/memory-guard.rules" ] && while IFS= read -r f; do

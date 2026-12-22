@@ -61,6 +61,7 @@ const homeHooks = path.join(hookHome, '.claude', 'hooks');
 fs.mkdirSync(homeHooks, { recursive: true });
 fs.copyFileSync(rulesFile, path.join(homeHooks, 'memory-guard.rules'));
 fs.copyFileSync(toolsRulesFile, path.join(homeHooks, 'memory-guard-tools.rules'));
+fs.copyFileSync(path.join(__dirname, 'fixtures', 'scripts', 'full-suite.sh'), path.join(hookHome, 'full-suite.sh'));
 process.on('exit', () => fs.rmSync(hookHome, { recursive: true, force: true }));
 
 // --- rules: parsed the way memory-guard.sh splits them (" ;; ")
