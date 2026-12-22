@@ -1,6 +1,6 @@
 ---
 name: review-lenses
-description: Stack check lists for reviewing a diff that touches PHP/Laravel or Vue/Inertia code, plus error-handling and test-coverage checks for any diff. Use when reviewing a diff, branch or PR, before writing findings. Read-only; changes nothing.
+description: Stack check lists for reviewing a diff that touches PHP/Laravel, WordPress or Vue/Inertia code, plus error-handling and test-coverage checks for any diff. Use when reviewing a diff, branch or PR, before writing findings. Read-only; changes nothing.
 ---
 
 # Review lenses
@@ -59,6 +59,25 @@ Eloquent and data:
 - Money, quantities or dates without a cast (`decimal`, `immutable_datetime`); floats for money.
 - A queued job that is not safe to run twice (no unique key, no check that the work is already done).
 - `dd()`, `dump()` left in.
+
+## Lens: WordPress (diff touches `*.php` in a plugin, theme or site; the Laravel-only items above do not apply)
+
+All items are (local).
+
+- Permissions: an admin page, `admin_post_*` / `wp_ajax_*` handler or REST route that changes or shows data with no
+  `current_user_can()`; a REST route whose `permission_callback` is missing or `__return_true` for anything not public;
+  a `wp_ajax_nopriv_*` handler that does more than a visitor may. `is_admin()` only tells the screen, not the right.
+- Nonces: a form or AJAX action that changes state with no `check_admin_referer()` / `check_ajax_referer()` /
+  `wp_verify_nonce()`, or whose result is not checked. A nonce does not replace the capability check.
+- Escaping: output with no `esc_html()`, `esc_attr()`, `esc_url()` or `wp_kses()` at the place it is printed, stored
+  options and post meta included.
+- Input: `$_GET` / `$_POST` / `$_REQUEST` used with no `wp_unslash()` and `sanitize_*()`.
+- SQL: a variable inside a `$wpdb` query string instead of `$wpdb->prepare()`; a `LIKE` value with no
+  `$wpdb->esc_like()`; a table or column name taken from the request with no allow list.
+- Files: an upload that skips `wp_handle_upload()` and its type check; a plugin or theme file that runs when opened
+  directly (no `ABSPATH` check) and does something.
+- Queries: `posts_per_page => -1` on content that grows; `get_post_meta()` or a new `WP_Query` inside a loop with the
+  meta cache off; large options that autoload on every page.
 
 ## Lens: Vue 3 / Inertia (diff touches `*.vue`, or `*.ts` / `*.js` under `resources/js`)
 

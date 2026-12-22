@@ -37,8 +37,8 @@ unclear, ask before launching.
 Say in one line that three agents start and may bring permission prompts. Then launch `interrogate-reviewer-fable`,
 `interrogate-reviewer-opus` and `interrogate-reviewer-sonnet` in one message, each with the same prompt built from
 `references/reviewer-prompt.md`: intent, the diff (or file list with paths), and `references/rubric.md`, followed by
-the sections of the `review-lenses` skill that match the diff ("Any diff" always; the PHP and Vue lenses when their
-files are touched). If an agent fails to start, report which one and continue with the others; do not substitute a
+the sections of the `review-lenses` skill that match the diff ("Any diff" always; the PHP, WordPress and Vue lenses
+when their files are touched). If an agent fails to start, report which one and continue with the others; do not substitute a
 model on your own.
 
 ## 4. Synthesize

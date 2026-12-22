@@ -15,6 +15,8 @@ Everything here is plain text you can read before installing. Nothing phones hom
 | gitleaks | the secret scan in `pre-commit` | a built-in pattern list is used |
 | shellcheck | `post-edit.js` (lints a `.sh` file the moment it is written) | silent |
 | `gh` CLI | opening pull requests | the agent hands you the command |
+| Python 3.8+ | `/project-review` on an archive | repo URLs and folders still work |
+| semgrep, Composer, npm | extra scanners of `/project-review` | the report lists them as "not run" |
 
 Tested on Windows (Git Bash). Linux should behave the same; macOS ships bash 3.2 and BSD grep, so run the tests there
 before relying on the guards.
@@ -136,7 +138,8 @@ Turn them off: `git config --global --unset core.hooksPath`.
 
 `opus-builder` (builds from a settled brief), `sonnet-checker` (checks finished work, changes nothing),
 `haiku-worker` (repetitive easy-to-check work), `skeptic` (argues the option you did not pick),
-`interrogate-reviewer-opus/-sonnet/-fable` (read-only reviewers for `/interrogate`).
+`interrogate-reviewer-opus/-sonnet/-fable` (read-only reviewers for `/interrogate`), `finding-refuter` (tries to prove
+the findings of `/project-review` wrong, read-only).
 
 ### Commands (`core/commands/`)
 
@@ -154,6 +157,19 @@ github.com/affaan-m/ECC), `tdd-fix`, `technical-writing`, `fit-audit` (scores an
 against your own session history and ranks them by fit and benefit; needs `ops/extract-history.js` and
 `ops/redact.js`, runs one auditor per group of projects with `model: fable`, like `brain`; start it from a folder you
 keep for audits, since it writes the redacted history of every project there).
+
+`/project-review <repo URL | local folder | archive> [--out <folder>] [--focus security|performance|code]` reviews a
+colleague's whole project and writes `<out>/<project>/<date>/review.md` for them, in your language. A second review of
+the same project says what was solved, what is still there and what is new.
+
+- The project counts as untrusted: static analysis only, nothing from it runs, a local folder is only read. The work
+  copy goes to `<out>/_work/`, with the project's own agent instruction files (`CLAUDE.md`, `AGENTS.md`, `.claude/`, ...)
+  renamed and `.env` files left out. It can hold the project's secrets: do not send it, delete it when you are done.
+- An archive (`.zip`, `.tar`, `.tar.gz`, `.tar.bz2`, `.tar.xz`) is listed and checked first, and refused whole for `..`,
+  absolute paths, links that point outside, a password or a suspicious size.
+- It uses gitleaks (files and history), semgrep, `composer audit` and `npm audit` when they are installed. The last two
+  send the package names from the lock files to Packagist and npm; semgrep downloads its rules.
+- It asks once for the default output folder and keeps it in `~/.claude/project-review.json`.
 
 Skills marked `disable-model-invocation: true` start only when you type them.
 
@@ -192,6 +208,7 @@ node tests/decision-lookup.js
 node tests/redact.js
 node tests/fit-audit.js      # fit-audit scripts and extract-history.js on small fixtures
 node tests/after-merge.js    # after-merge.sh against throwaway repos and a fake gh
+node tests/project-review.js # project-review scripts on a hostile fake project: repo, folder, archives
 node tests/install.js        # install.js in a throwaway folder with a throwaway git config
 node optional/perf/tool-times.js --self-test
 ```
