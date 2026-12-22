@@ -4,7 +4,8 @@
 # goes on its own branch and reaches the main branch through a pull request. This covers the commit
 # that concludes a conflicted merge too, which pre-merge-commit does not see.
 # ALLOW_MAIN_COMMIT=1 is the user's own override.
-# Every commit (the user's too) then passes a secret scan, gitleaks or built-in (below).
+# Every commit (the user's too) then needs a local user.email when the repo sets agent.ghUser, and
+# passes a secret scan, gitleaks or built-in (below).
 # Then runs the repository's own .git/hooks/pre-commit, which core.hooksPath would otherwise skip.
 if [ -n "${CLAUDECODE:-}" ] && [ "${ALLOW_MAIN_COMMIT:-}" != 1 ]; then
     branch="$(git branch --show-current)"
@@ -16,6 +17,13 @@ if [ -n "${CLAUDECODE:-}" ] && [ "${ALLOW_MAIN_COMMIT:-}" != 1 ]; then
             echo "pre-commit (~/.claude/git-hooks): commit on '$branch' blocked. Every change goes on its own branch and reaches '$branch' through a pull request (memory note pr-only-to-main): git switch -c <name>, commit there, push the branch, open the pull request." >&2
             exit 1 ;;
     esac
+fi
+
+# A repo with its own GitHub account (agent.ghUser, see ops/git-identity.sh) needs its own author address too:
+# without it the commit would carry the global one. Every commit, the user's included.
+if git config --local --get agent.ghUser >/dev/null && [ -z "$(git config --local --get user.email)" ]; then
+    echo "pre-commit (~/.claude/git-hooks): agent.ghUser is set in this repo, but user.email is not, so the commit would carry the global address. Commit stopped. Fix: git config --local user.email \"<address>\" (and user.name the same way)." >&2
+    exit 1
 fi
 
 # Secret scan (every commit): gitleaks scans the staged changes with its default rules, or the

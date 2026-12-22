@@ -26,7 +26,7 @@ A fact that did not reach step 4 is written as unproven, never as settled.
 
 ## Steps
 
-1. **Read the change**: the diff, the symbols it adds, changes and deletes, and what now behaves differently, including what the diff does not spell out. History through read-only `git log -L`, `git log -S`, `git blame`, `gh pr view`.
+1. **Read the change**: the diff, the symbols it adds, changes and deletes, and what now behaves differently, including what the diff does not spell out. History through read-only `git log -L`, `git log -S`, `git blame`, `bash ~/.claude/ops/git-identity.sh gh <repo> pr view <n>`.
 2. **Find the one fact it is safe because of.** Most scary-looking changes are safe because of a single fact ("this only clears entries nothing reads any more"). If it holds, most risks fall at once. Spend the time here.
 3. **Look where grep stops**:
    - the library's source at the pinned version, and any local patch;

@@ -5,7 +5,7 @@ metadata:
   type: feedback
 ---
 
-**Before deleting a branch after the user says the PR is merged, check it on the remote first:** `git fetch --prune origin`, then the default branch on the remote must contain the branch's last commit (`git branch -r --merged origin/<main>` lists it, or `gh pr view <n> --json state,mergedAt` says `MERGED`). Only then fast-forward the local default branch and run `git branch -d`.
+**Before deleting a branch after the user says the PR is merged, check it on the remote first:** `git fetch --prune origin`, then the default branch on the remote must contain the branch's last commit (`git branch -r --merged origin/<main>` lists it, or `bash ~/.claude/ops/git-identity.sh gh <repo> pr view <n> --json state,mergedAt` says `MERGED`). Only then fast-forward the local default branch and run `git branch -d`.
 
 If `git branch -d` warns "deleting branch … that has been merged to refs/remotes/origin/…, but not yet merged to HEAD", the merge is not on the default branch yet: stop, restore the branch if it was deleted (`git switch <branch>` from the remote copy), and tell the user what the remote shows.
 

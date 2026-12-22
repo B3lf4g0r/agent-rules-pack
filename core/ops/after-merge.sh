@@ -37,6 +37,7 @@ act() {   # act <command...>: run it, or only show it with --dry-run
 for n in "${prs[@]+"${prs[@]}"}"; do
     case "$n" in ''|*[!0-9]*) stop "'$n' is not a PR number" ;; esac
 done
+identity="$(cd "$(dirname "$0")" && pwd)/git-identity.sh"
 cd "$repo" 2>/dev/null || stop "no folder $repo"
 top="$(git rev-parse --show-toplevel 2>/dev/null)" || stop "$repo is not a git repository"
 top="$(cd "$top" && pwd)"
@@ -45,10 +46,14 @@ git remote get-url origin >/dev/null 2>&1 || stop "the repo has no remote named 
 
 # --- gh: present and signed in (its output is discarded: no token is ever printed)
 command -v gh >/dev/null 2>&1 || stop "gh (GitHub CLI) is not installed; install it and run gh auth login"
-gh auth status >/dev/null 2>&1 || stop "gh is not signed in or this account has no access (check with: gh auth status)"
-ghq() {   # ghq <args...>: gh with its error shown in one line on failure
+if git config --local --get agent.ghUser >/dev/null; then
+    chk="$(bash "$identity" check . 2>&1)" || { say "$chk"; stop "this repo's GitHub account (agent.ghUser) cannot be used, see above; nothing was changed"; }
+else
+    gh auth status >/dev/null 2>&1 || stop "gh is not signed in or this account has no access (check with: gh auth status)"
+fi
+ghq() {   # ghq <args...>: gh with the repo's own account, its error shown in one line on failure
     local out
-    out="$(gh "$@" 2>&1)" || { say "gh $1 $2 failed: $(printf '%s' "$out" | head -n 1)" >&2; return 1; }
+    out="$(bash "$identity" gh . "$@" 2>&1)" || { say "gh $1 $2 failed: $(printf '%s' "$out" | head -n 1)" >&2; return 1; }
     printf '%s' "$out"
 }
 
