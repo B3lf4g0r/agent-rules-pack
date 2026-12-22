@@ -18,11 +18,20 @@ const { RO_USER, NOT_TYPED, drift, readTranscript } = require('./lang-drift');
 // The counter is read and written by every call, so calls made at the same moment can lose a count: a rough gauge.
 const STATE_DIR = process.env.LANG_GATE_STATE_DIR || path.join(__dirname, 'state');
 const COUNTER = path.join(STATE_DIR, 'lang-gate-counter.json');
-// Polling for the current call's tool_use before deciding is off: the harness writes the transcript only after the
-// hook returns, so a wait would only add time to every call. Kept for a new probe (list a session id to try it).
-const POLL_MS = 0;
-const PROBE_MS = 1000;
-const PROBE_SESSIONS = [];
+// Per-session state files of the hooks (this one's and resume-check.js's): one unused this long belongs to a session
+// that is over; a session resumed later only starts its state again.
+const STATE_DAYS = 30;
+const SESSION_STATE = /^(lang-gate-(?!counter\.json$).+\.json|(last-prompt|ctx-warned)-.+\.txt)$/;
+
+function dropOldState() {
+    try {
+        const limit = Date.now() - STATE_DAYS * 86400000;
+        for (const f of fs.readdirSync(STATE_DIR)) {
+            const p = path.join(STATE_DIR, f);
+            try { if (SESSION_STATE.test(f) && fs.statSync(p).mtimeMs < limit) fs.unlinkSync(p); } catch (e) { /* next file */ }
+        }
+    } catch (e) { /* no state folder yet */ }
+}
 
 function readJson(file, fallback) {
     try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch (e) { return fallback; }
@@ -78,9 +87,9 @@ function visible(o) {
 
 /**
  * Check the new entries. Lines written before the last typed user message in them are the previous turn's reply,
- * which stop-check.js already judged: they are skipped. Returns { drifted: [{lang, line}], checked, recent, sawToolUse }.
+ * which stop-check.js already judged: they are skipped. Returns { drifted: [{lang, line}], checked, recent, romanian }.
  */
-function check(entries, recent, toolUseId) {
+function check(entries, recent) {
     let lastTyped = -1;
     entries.forEach((o, i) => {
         const t = typedText(o);
@@ -90,10 +99,7 @@ function check(entries, recent, toolUseId) {
     const romanian = recent.some(t => RO_USER.test(t));
     const drifted = [];
     let checked = 0;
-    let sawToolUse = false;
     entries.forEach((o, i) => {
-        const c = o.message && o.message.content;
-        if (o.type === 'assistant' && Array.isArray(c) && c.some(b => b.type === 'tool_use' && b.id === toolUseId)) sawToolUse = true;
         if (i < lastTyped || !romanian) return;
         const v = visible(o);
         if (!v || (!v.text.trim() && !v.other.length)) return;
@@ -101,7 +107,7 @@ function check(entries, recent, toolUseId) {
         const lang = drift(v.text) || v.other.map(drift).find(l => l && l !== 'English');
         if (lang) drifted.push({ lang, line: (drift(v.text) ? v.text : v.other.find(t => drift(t))).trim() });
     });
-    return { drifted, checked, recent, romanian, sawToolUse };
+    return { drifted, checked, recent, romanian };
 }
 
 function quoteStart(line) {
@@ -124,6 +130,7 @@ function main() {
 
     let state = readJson(stateFile, null);
     if (!state) {
+        dropOldState();
         // first call of this session: start at the current end, judge nothing written before
         const all = readTranscript(transcript);
         const recent = all.map(typedText).filter(t => t !== null && !NOT_TYPED.test(t)).slice(-5);
@@ -134,26 +141,8 @@ function main() {
 
     let { entries, end, shrunk } = readFrom(transcript, state.offset);
     if (shrunk) { bump('shrunk'); entries = []; }
-    let result = check(entries, state.recent || [], input.tool_use_id);
+    const result = check(entries, state.recent || []);
     state = { offset: end, recent: result.recent };
-
-    // wait for this call's own tool_use to reach the file, so its line can be checked before the call (off by default)
-    const pollMs = PROBE_SESSIONS.includes(session) ? PROBE_MS : POLL_MS;
-    if (result.sawToolUse) bump('toolUseSeenAtCall');
-    else if (pollMs > 0) {
-        const t0 = Date.now();
-        const cell = new Int32Array(new SharedArrayBuffer(4));
-        while (!result.sawToolUse && Date.now() - t0 < pollMs) {
-            Atomics.wait(cell, 0, 0, 50);
-            const more = readFrom(transcript, state.offset);
-            if (!more.entries.length) continue;
-            const r = check(more.entries, state.recent, input.tool_use_id);
-            result = { ...r, drifted: [...result.drifted, ...r.drifted], checked: result.checked + r.checked };
-            state = { offset: more.end, recent: r.recent };
-        }
-        bump(result.sawToolUse ? 'pollFound' : 'pollMissed');
-        if (result.sawToolUse) bump('pollFoundMs', Date.now() - t0);
-    }
 
     writeJson(stateFile, state);
     bump('linesChecked', result.checked);

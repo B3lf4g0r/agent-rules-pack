@@ -50,14 +50,20 @@ function userText(o) {
     return null;
 }
 
-// the user's real messages, newest first: [0] starts this turn, [2] the oldest of the three turns that count as evidence
-const starts = [];
-for (let i = entries.length - 1; i >= 0 && starts.length < 3; i--) {
+// word lists and the Romanian test live in lang-drift.js (shared with lang-gate.js)
+const { NOT_TYPED, drift, userWritesRomanian } = require('./lang-drift');
+
+// start: the latest user entry, a background-task notice or a "!" command included, so the reply before it, already
+// judged at its own Stop, is not judged again. window: the oldest of the last three messages the user typed; the tool
+// calls after it count as evidence.
+let start = -1, window = -1;
+for (let i = entries.length - 1, typed = 0; i >= 0 && typed < 3; i--) {
     const t = userText(entries[i]);
-    if (t !== null && !/^\s*<(command-|local-command|system-reminder)/.test(t)) starts.push(i);
+    if (t === null || /^\s*<(command-|local-command|system-reminder)/.test(t)) continue;
+    if (start < 0) start = window = i;
+    if (!NOT_TYPED.test(t)) { typed++; window = i; }
 }
-if (!starts.length) process.exit(0);
-const start = starts[0];
+if (start < 0) process.exit(0);
 
 let text = '', tools = 0, wrote = false;
 const descriptions = [];
@@ -85,7 +91,7 @@ for (const o of entries.slice(start + 1)) {
 }
 // tool calls of this turn and the two before it: the evidence window
 const recent = [];
-for (const o of entries.slice(starts[starts.length - 1] + 1)) {
+for (const o of entries.slice(window + 1)) {
     if (o.type !== 'assistant') continue;
     const c = (o.message && o.message.content) || [];
     for (const b of (Array.isArray(c) ? c : [])) {
@@ -96,8 +102,6 @@ for (const o of entries.slice(starts[starts.length - 1] + 1)) {
 const lam = String(input.last_assistant_message || '').trim();
 if (lam && !text.includes(lam)) { text += '\n' + lam; lines.push(lam); }
 const reasons = [];
-// word lists and the Romanian test live in lang-drift.js (shared with lang-gate.js)
-const { drift, userWritesRomanian } = require('./lang-drift');
 if (userWritesRomanian(entries)) {
     const lang = drift(text + '\n' + descriptions.join('\n'));
     if (lang) reasons.push(`language: the user writes Romanian, but this reply (text or a tool description) contains ${lang} words. Rewrite it in Romanian.`);
@@ -144,7 +148,9 @@ for (const d of DENIALS) {
 // the list passes, and any Write / Edit in the turn satisfies it, whatever it wrote.
 const USER_DID = /(?<![\p{L}\p{N}])(?:(?:l|le|i|[țţt]i|mi)[-`'’])?am\s+(?:(?:[șşs]i|mai|deja|tocmai|chiar)\s+)*(?:rulat|unit|trimis|[șşs]ters|pornit|oprit|ap[ăa]sat|[îi]nchis|urcat|generat|aplicat|restaurat|instalat|publicat|livrat|f[ăa]cut\s+(?:merge|push|deploy|backup|unirea|livrarea|rularea)|dat\s+(?:push|merge|drumul))(?![\p{L}])/giu;
 // pasted text is someone else's words (a pasted handoff quoting "am rulat sql-ul" must not block every reply)
-const said = String(userText(entries[start]) || '').replace(/<pasted_content\b[^>]*>[\s\S]*?<\/pasted_content\b[^>]*>/g, ' ').replace(/```[\s\S]*?```/g, ' ').replace(/^\s*>.*$/gm, ' ');
+// and so is an entry the user did not type (a subagent's report in a task notification)
+const opening = String(userText(entries[start]) || '');
+const said = (NOT_TYPED.test(opening) ? '' : opening).replace(/<pasted_content\b[^>]*>[\s\S]*?<\/pasted_content\b[^>]*>/g, ' ').replace(/```[\s\S]*?```/g, ' ').replace(/^\s*>.*$/gm, ' ');
 let did = null;
 for (const m of said.matchAll(USER_DID)) {
     // "nu am rulat", "n-am rulat", "nu l-am șters": it did not happen
