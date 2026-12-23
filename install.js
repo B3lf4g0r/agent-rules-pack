@@ -38,6 +38,9 @@ const fwd = (p) => p.replace(/\\/g, '/');
 const stamp = new Date().toISOString().replace(/[:.]/g, '-');
 const log = (s) => console.log(s);
 const counts = { added: 0, same: 0, replaced: 0, kept: 0 };
+// Notes the user turned off: memory-templates/skip.txt, one file name per line.
+const skipFile = path.join(T, 'memory-templates', 'skip.txt');
+const skip = new Set(fs.existsSync(skipFile) ? fs.readFileSync(skipFile, 'utf8').split(/\r?\n/).map((l) => l.trim()).filter(Boolean) : []);
 
 // One line queue for every question, so piped answers ("y\nn\n") work as well as a terminal.
 const rl = readline.createInterface({ input: process.stdin });
@@ -84,11 +87,11 @@ async function copyTree(srcDir, destDir) {
   for (const f of listFiles(srcDir)) await copyFile(f, path.join(destDir, path.relative(srcDir, f)));
 }
 
-// index-lines.txt is shared by core and optional notes: append the lines whose file is not listed yet.
+// index-lines.txt is shared by core and optional notes: append the lines whose file is not listed yet nor skipped.
 function mergeIndex(src, dest) {
   if (!fs.existsSync(src)) return;
   const have = fs.existsSync(dest) ? fs.readFileSync(dest, 'utf8') : '';
-  const names = new Set(have.split(/\r?\n/).map((l) => l.split('|')[0]).filter(Boolean));
+  const names = new Set([...skip, ...have.split(/\r?\n/).map((l) => l.split('|')[0]).filter(Boolean)]);
   const add = fs.readFileSync(src, 'utf8').split(/\r?\n/).filter((l) => l && !names.has(l.split('|')[0]));
   if (!add.length) return;
   if (args.dry) { log(`would add ${add.length} line(s) to ${fwd(path.relative(T, dest))}`); return; }
@@ -201,6 +204,7 @@ async function gitHooksPath() {
   const core = path.join(PACK, 'core');
   for (const d of ['hooks', 'git-hooks', 'agents', 'commands', 'skills', 'ops']) await copyTree(path.join(core, d), path.join(T, d));
   for (const f of listFiles(path.join(core, 'memory-templates')).filter((f) => !f.endsWith('index-lines.txt'))) {
+    if (skip.has(path.basename(f))) { log(`skipped (skip.txt): ${path.basename(f)}`); continue; }
     await copyFile(f, path.join(T, 'memory-templates', path.basename(f)));
   }
   mergeIndex(path.join(core, 'memory-templates', 'index-lines.txt'), path.join(T, 'memory-templates', 'index-lines.txt'));
@@ -213,6 +217,7 @@ async function gitHooksPath() {
     const w = path.join(PACK, 'optional', 'wsl');
     await copyTree(path.join(w, 'scripts'), path.join(T, 'ops'));
     for (const f of listFiles(path.join(w, 'memory-templates')).filter((f) => !f.endsWith('index-lines.txt'))) {
+      if (skip.has(path.basename(f))) { log(`skipped (skip.txt): ${path.basename(f)}`); continue; }
       await copyFile(f, path.join(T, 'memory-templates', path.basename(f)));
     }
     mergeIndex(path.join(w, 'memory-templates', 'index-lines.txt'), path.join(T, 'memory-templates', 'index-lines.txt'));

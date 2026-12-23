@@ -175,7 +175,8 @@ the project's memory and overwrites a copy that differs. Edit the template, neve
 gives each note its line in the project's `MEMORY.md`.
 
 To turn a note off, delete it from `~/.claude/memory-templates/`, delete its line from `index-lines.txt`, and delete the
-copies in the projects' memory folders.
+copies in the projects' memory folders. Then add its file name to `~/.claude/memory-templates/skip.txt`, one name per line,
+or the next install adds it back. The installer lists each note it skips; a misspelled name gives no error.
 
 ## Claude Code hooks
 
