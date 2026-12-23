@@ -53,6 +53,10 @@ Security:
 
 Eloquent and data:
 - N+1: a relation read inside a loop, a resource or an Inertia prop without `with()` / `load()`.
+- A new `where`, `join` or `orderBy` on a column with no index, on a table that grows (check the migrations); a new list
+  with no pagination or limit.
+- An `UPDATE` or `DELETE` with no `WHERE`, or a query builder `update()` / `delete()` with no condition, unless the whole
+  table is meant.
 - A migration that rewrites a busy table (changing a column's type, length or charset) without saying so; a
   migration with no working `down()` where the project expects one. (local: when production and local run different
   database versions, syntax or functions that only the newer version accepts.)
