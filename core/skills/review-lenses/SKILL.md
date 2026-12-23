@@ -108,5 +108,6 @@ Composables and components:
 - A prop mutated directly; a prop with no type.
 - `v-for` with no `:key` or with the index as key on a list that reorders; `v-if` and `v-for` on the same element.
 - `v-bind="$attrs"` without `inheritAttrs: false`.
-- Accessibility: a clickable `div` / `span` instead of a button or link; an input with no label.
+- Accessibility: a clickable `div` / `span` instead of a button or link; an input with no label; an icon-only button or
+  link with no accessible name (`aria-label`, `title` or `sr-only` text all count).
 - A Pinia action or async handler with no error path, leaving state half-updated.
