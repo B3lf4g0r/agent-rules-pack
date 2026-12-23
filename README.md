@@ -185,6 +185,7 @@ copies in the projects' memory folders.
 | `memory-guard.sh` with `memory-guard-tools.rules` | PreToolUse (Edit, Write, Skill) | the same for file edits and skill calls, for example no edits to `settings.json` or to the guards themselves |
 | `ask-risky.sh` | PreToolUse (Bash, PowerShell) | asks before a command stops services, touches containers or runs as root in WSL |
 | `lang-gate.js` with `lang-drift.js` | PreToolUse (all) | when you write in Romanian, refuses a progress line or tool description in another language |
+| `large-read.js` | PreToolUse (Read) | refuses a whole read of a text file over 1000 lines in the main session; the question goes to `haiku-worker`, or the file is read by range |
 | `stop-check.js` | Stop | sends the reply back once when it changed language, promised instead of naming a rule, claimed a result with no tool run, hid raw test output, ignored something you said you did, or asked you to run "the command above" instead of writing it there |
 | `decision-lookup.php` | UserPromptSubmit, Stop | shows the model the recorded decisions that match your prompt; holds back a question that a recorded decision already answers |
 | `resume-check.js` | UserPromptSubmit | after a long pause or with a very large context, suggests a handoff and a new session |
@@ -354,7 +355,7 @@ all of them on Linux and Windows for every pull request (`.github/workflows/test
 | `node tests/stop-check-command-pointer.js`, `stop-check-em-dash.js`, `stop-check-lang.js`, `stop-check-raw.js`, `stop-check-user-did.js` | `stop-check.js` |
 | `node tests/lang-gate-subagent.js` | `lang-gate.js` |
 | `node tests/decision-lookup.js` | `decision-lookup.php` |
-| `node tests/small-hooks.js` | `resume-check`, `post-compact`, `post-edit`, `branch-guard` |
+| `node tests/small-hooks.js` | `resume-check`, `post-compact`, `post-edit`, `large-read`, `branch-guard` |
 | `node tests/seed-memory.js` | `seed-project-memory.sh` |
 | `node tests/install.js` | `install.js`, in a throwaway folder with a throwaway git config |
 | `node tests/project-review.js` | the `project-review` scripts on a hostile fake project: repo, folder, archives |
