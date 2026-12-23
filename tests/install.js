@@ -137,6 +137,19 @@ try {
     && /isolated-test-containers\.md\|/.test(fs.readFileSync(path.join(target, 'memory-templates', 'index-lines.txt'), 'utf8'))
     && fs.existsSync(path.join(target, 'WSL-RULES.md')), out);
 
+  // 9. a note turned off in skip.txt does not come back, core and WSL alike
+  const tplDir = path.join(target, 'memory-templates');
+  const indexFile = path.join(tplDir, 'index-lines.txt');
+  const off = ['working-rules.md', 'isolated-test-containers.md'];
+  for (const n of off) fs.unlinkSync(path.join(tplDir, n));
+  fs.writeFileSync(indexFile, fs.readFileSync(indexFile, 'utf8').split('\n').filter((l) => !off.includes(l.split('|')[0])).join('\n'));
+  fs.writeFileSync(path.join(tplDir, 'skip.txt'), off.join('\r\n') + '\r\n');
+  out = install('', '--with-wsl');
+  const listed = fs.readFileSync(indexFile, 'utf8').split('\n').map((l) => l.split('|')[0]);
+  check('notes in skip.txt are not added, nor their index lines',
+    off.every((n) => !fs.existsSync(path.join(tplDir, n)) && !listed.includes(n) && out.includes(`skipped (skip.txt): ${n}`))
+    && listed.includes('reply-language.md'), out);
+
   console.log(`Result: ${ok} OK, 0 FAIL`);
   fs.rmSync(work, { recursive: true, force: true });
 } catch (e) {
