@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 'use strict';
-// Checks for the small hooks: resume-check.js, post-compact.js, post-edit.js and branch-guard.php, each fed hook input
-// JSON in a throwaway HOME. The branch-guard cases need php, the shellcheck finding needs shellcheck; without them
-// those cases are skipped.
+// Checks for the small hooks: resume-check.js, post-compact.js, post-edit.js, large-read.js and branch-guard.php, each
+// fed hook input JSON in a throwaway HOME. The branch-guard cases need php, the shellcheck finding needs shellcheck;
+// without them those cases are skipped.
 //
 //   node tests/small-hooks.js
 const assert = require('assert');
@@ -68,6 +68,33 @@ if (!spawnSync('shellcheck', ['--version']).error) {
   r = edit(bad);
   check('post-edit: a syntax error comes back', r && r.decision === 'block' && /bad\.sh/.test(r.reason), r);
 } else console.log('SKIP post-edit finding: shellcheck not installed');
+
+// --- large-read.js
+const text = (name, lines) => { const f = path.join(home, name); fs.writeFileSync(f, 'x\n'.repeat(lines)); return f; };
+const big = text('big.txt', 1001);
+const read = (file, input = {}, extra = {}) => node('large-read.js', { tool_name: 'Read', cwd: home, tool_input: { file_path: file, ...input }, ...extra });
+r = read(big);
+check('large-read: a whole read over 1000 lines is refused and names the agent', r
+  && r.hookSpecificOutput.permissionDecision === 'deny' && /1001 lines/.test(r.hookSpecificOutput.permissionDecisionReason)
+  && /haiku-worker/.test(r.hookSpecificOutput.permissionDecisionReason), r);
+r = read('big.txt');
+check('large-read: a relative path is read from cwd', r && r.hookSpecificOutput.permissionDecision === 'deny', r);
+r = read(big, {}, { agent_id: 'a1', agent_type: 'haiku-worker' });
+check('large-read: the same read inside a subagent passes', r === null, r);
+r = read(big, { offset: 1, limit: 100 });
+check('large-read: a read by range passes', r === null, r);
+r = read(text('limit.txt', 1000));
+check('large-read: exactly 1000 lines passes', r === null, r);
+const binary = path.join(home, 'image.png');
+fs.writeFileSync(binary, Buffer.concat([Buffer.from([0x89, 0x50, 0]), Buffer.from('\n'.repeat(2000))]));
+r = read(binary);
+check('large-read: a binary file passes', r === null, r);
+const pdf = path.join(home, 'doc.pdf');
+fs.writeFileSync(pdf, `%PDF-1.4\n${'x\n'.repeat(2000)}`);
+r = read(pdf);
+check('large-read: a PDF passes', r === null, r);
+r = read(path.join(home, 'missing.txt'));
+check('large-read: a missing file is left to Read', r === null, r);
 
 // --- branch-guard.php
 if (!spawnSync('php', ['-v']).error) {

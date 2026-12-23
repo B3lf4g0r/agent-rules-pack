@@ -40,6 +40,12 @@
         "hooks": [
           { "type": "command", "command": "bash \"<CLAUDE_DIR>/hooks/memory-guard.sh\"", "shell": "bash", "timeout": 30, "onFailure": "block" }
         ]
+      },
+      {
+        "matcher": "Read",
+        "hooks": [
+          { "type": "command", "command": "node \"<CLAUDE_DIR>/hooks/large-read.js\"", "timeout": 10 }
+        ]
       }
     ],
     "PostToolUse": [
