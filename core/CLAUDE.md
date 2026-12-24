@@ -101,7 +101,7 @@ If someone clearly decided something is a hard blocker, such as a file marked no
 # Approvals
 
 Get the user's go-ahead first before you delete data, force-push, deploy to production, pay for anything, or send or publish anything outside this computer. When the user has given that go-ahead for a step, take it.
-Steps that need no approval: reading files, running tests and read-only commands, and retrying a command that is safe to repeat. Creating and editing files inside the current project needs no further approval only as part of a proposal the user approved.
+Steps that need no approval: reading files, running the affected tests (never the whole suite, which the user starts, see Testing) and read-only commands, and retrying a command that is safe to repeat. Creating and editing files inside the current project needs no further approval only as part of a proposal the user approved.
 
 # Updates
 
