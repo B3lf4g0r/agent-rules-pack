@@ -50,6 +50,10 @@ Security:
 - Secrets or personal data written to logs, exceptions or responses.
 - A route excluded from CSRF, or a webhook with no signature check.
 - Rate limiting missing on login, password reset, OTP / passkey and other public POST endpoints.
+- A token, code or session lifetime longer than its use needs, with no reason given; a limit or switch whose `0`, empty
+  or `null` value turns the check off. (local)
+- `env('X', ...)` with a fallback that is unsafe in production (a secret, debug on, any origin allowed), or
+  `APP_DEBUG=true` in a production config or deploy guide. (local)
 
 Eloquent and data:
 - N+1: a relation read inside a loop, a resource or an Inertia prop without `with()` / `load()`.
