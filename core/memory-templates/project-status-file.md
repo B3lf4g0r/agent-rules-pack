@@ -17,4 +17,4 @@ The file holds state, not history: keep it short (one screen). Finished items ol
 
 **Why:** long sessions get expensive, because every call re-sends the whole context. A status file kept up to date makes a new session cheap to start, so a finished stage can end the session instead of growing it.
 
-**How to apply:** when the recap suggests a new session, the handoff is the updated STATUS.md (`/handoff` writes it, `/resume-handoff` starts from it), plus a `temp/` note only for detail that does not belong there, such as a deploy done after the last merge. Before calling anything open, grep it together with the plan and the decision log (see [[think-before-acting]]).
+**How to apply:** when the recap suggests a new session, offer `/handoff`: it writes the note in `temp/` and updates STATUS.md, and `/resume-handoff` starts the new session from that note. Before calling anything open, grep it together with the plan and the decision log (see [[think-before-acting]]).
