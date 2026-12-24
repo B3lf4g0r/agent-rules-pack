@@ -19,7 +19,7 @@ argument-hint: "<task description>"
 - Reply in the user's language; the report's prose in that language too, quotes and code as they are.
 - Every finding in the report says how it is known: **read** (a quoted `file:line` or output that says it), **supported** (several sources point the same way, all cited), **inferred** (my reading, written with "likely" / "appears", the chain of reasoning shown) or **not found** (what was searched, where, with which pattern). "Because", "was designed to" and "fixes" only next to a citation. The code itself is not evidence of why it was written.
 - When the task says "show X first and wait", stop there.
-- History work starts from a script in ./<task>/scripts/ that extracts the user's prompts per project from `~/.claude/projects/` (secrets redacted) plus a summary file; read only its output.
+- History work starts from `node ~/.claude/ops/extract-history.js ~/.claude/projects ./<task>/history` (redacted prompts per project, summary.md); add scripts in ./<task>/scripts/ only for what it lacks.
 - When the task asks what the user wants: write `user-map.md` with focus areas, asks and standing rules, each with dated quotes and its session count; lone hits marked.
 
 ## The task
