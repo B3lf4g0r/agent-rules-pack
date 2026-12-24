@@ -50,6 +50,10 @@ Security:
 - Secrets or personal data written to logs, exceptions or responses.
 - A route excluded from CSRF, or a webhook with no signature check.
 - Rate limiting missing on login, password reset, OTP / passkey and other public POST endpoints.
+- A token, code or session lifetime longer than its use needs, with no reason given; a limit or switch whose `0`, empty
+  or `null` value turns the check off. (local)
+- `env('X', ...)` with a fallback that is unsafe in production (a secret, debug on, any origin allowed), or
+  `APP_DEBUG=true` in a production config or deploy guide. (local)
 
 Eloquent and data:
 - N+1: a relation read inside a loop, a resource or an Inertia prop without `with()` / `load()`.
@@ -62,6 +66,11 @@ Eloquent and data:
   database versions, syntax or functions that only the newer version accepts.)
 - Money, quantities or dates without a cast (`decimal`, `immutable_datetime`); floats for money.
 - A queued job that is not safe to run twice (no unique key, no check that the work is already done).
+- Check-then-write (`exists()` / `first()`, then `create()`) with no unique index behind it, or with the index but the
+  violation reaching the user as an error page. `firstOrCreate` / `updateOrCreate` handle the violation themselves:
+  flag them only when the index is missing.
+- Code and schema that do not match during the deploy, in either direction: new code that needs a column before
+  `migrate` has run, or a dropped / renamed column that running code or a queue worker still reads.
 - `dd()`, `dump()` left in.
 
 ## Lens: WordPress (diff touches `*.php` in a plugin, theme or site; the Laravel-only items above do not apply)
