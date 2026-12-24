@@ -7,7 +7,7 @@ metadata:
 
 Before starting anything that costs time, permission prompts or touches shared state (a test run, a subagent, a local service, a build or provisioning script, a package choice), stop and answer in one line, in the progress text before the tool call:
 - **What can this tell me that I do not already know?** If the affected tests already passed and a grep shows nothing else uses the changed thing, the whole suite tells nothing. Do the grep first, not after.
-- **Is it shipping now?** If yes, the project's pre-delivery gates are the one full run (the project's memory names its gate script): run no suite before them. Without a delivery, at most one full run, and only for a wide change (global CLAUDE.md, Testing). A memory-guard rule asks before any full run by hand.
+- **Is it shipping now?** If yes, the project's pre-delivery gates are the one full run (the project's memory names its gate script): run no suite before them. Without a delivery, at most one full run, and only for a wide change (global CLAUDE.md, Testing). memory-guard denies me any full run; the user starts it with `!`.
 - **Who else does it touch?** Local services (database, web server, cache) are often shared with other projects; parallel agents flood the user with permission prompts that cover the input box.
 - **Did I check the real state, not my memory?** e.g. read how the host installs a package before changing a package name.
 
