@@ -1,6 +1,6 @@
 // Shared redaction for anything printed from Claude Code transcripts.
-// Used by recall.js. Heuristic: a secret with no digit or no capital letter,
-// typed with no keyword next to it, can still pass.
+// Used by extract-history.js and recall.js. Heuristic: a secret with no digit
+// or no capital letter, typed with no keyword next to it, can still pass.
 'use strict';
 
 const SECRET_PATTERNS = [
