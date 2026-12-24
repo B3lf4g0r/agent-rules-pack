@@ -66,6 +66,11 @@ Eloquent and data:
   database versions, syntax or functions that only the newer version accepts.)
 - Money, quantities or dates without a cast (`decimal`, `immutable_datetime`); floats for money.
 - A queued job that is not safe to run twice (no unique key, no check that the work is already done).
+- Check-then-write (`exists()` / `first()`, then `create()`) with no unique index behind it, or with the index but the
+  violation reaching the user as an error page. `firstOrCreate` / `updateOrCreate` handle the violation themselves:
+  flag them only when the index is missing.
+- Code and schema that do not match during the deploy, in either direction: new code that needs a column before
+  `migrate` has run, or a dropped / renamed column that running code or a queue worker still reads.
 - `dd()`, `dump()` left in.
 
 ## Lens: WordPress (diff touches `*.php` in a plugin, theme or site; the Laravel-only items above do not apply)
